@@ -1,8 +1,24 @@
 import { Router, Request, Response } from 'express';
 import { getDiscoveryRecommendations } from '../services/recommendation';
+import { computeFairDiscovery } from '../services/fairDiscoveryService';
+import { optionalAuth, AuthenticatedRequest } from '../middleware/auth';
 import { DiscoveryRequest, Genre, Mood } from '../types';
 
 const router = Router();
+
+// GET /api/discover/fair
+// Needle Fair Discovery engine endpoint
+router.get('/fair', optionalAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const result = await computeFairDiscovery(req.user?.id);
+    res.json(result);
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: err?.message || 'Failed to compute fair discovery recommendations',
+    });
+  }
+});
 
 const VALID_MOODS: Mood[] = [
   'Dreamy',
