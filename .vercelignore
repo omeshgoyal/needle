@@ -1,0 +1,21 @@
+# Dependency directories
+node_modules
+client/node_modules
+server/node_modules
+workflow/node_modules
+
+# Version control & internal tools
+.git
+.github
+.gemini
+.cache
+
+# Tests, QA, and Documentation (root only)
+/qa
+/docs
+/test
+/scripts
+
+# OS and logs
+*.log
+.DS_Store
