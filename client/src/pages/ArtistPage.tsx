@@ -3,18 +3,24 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Check,
+  Disc,
   Disc3,
   ExternalLink,
   Heart,
   MapPin,
   Megaphone,
+  Package,
   Pause,
   Play,
+  Radio,
+  Shirt,
   ShoppingBag,
+  Sparkles,
+  Tag,
   UserCheck,
   UserPlus,
 } from 'lucide-react';
-import { Album, Announcement, Artist } from '../types';
+import { Album, Announcement, Artist, Product, ProductVariant } from '../types';
 import { useStore } from '../context/StoreContext';
 import { usePlayer } from '../context/PlayerContext';
 import { useAuth } from '../context/AuthContext';
@@ -23,16 +29,19 @@ import { INITIAL_ALBUMS, INITIAL_ANNOUNCEMENTS, INITIAL_ARTISTS } from '../servi
 export const ArtistPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { toggleWishlist, isWishlisted, isPurchased, openCheckout, showToast } = useStore();
+  const { toggleWishlist, isWishlisted, isPurchased, openCheckout, addToCart, showToast } = useStore();
   const { playTrack, currentTrack, isPlaying, togglePlay } = usePlayer();
   const { accessToken } = useAuth();
 
   const [artist, setArtist] = useState<Artist | null>(null);
   const [albums, setAlbums] = useState<Album[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [followerCount, setFollowerCount] = useState(0);
   const [isFollowing, setIsFollowing] = useState(false);
   const [togglingFollow, setTogglingFollow] = useState(false);
+  const [activeSection, setActiveSection] = useState<'discography' | 'merch' | 'announcements'>('discography');
+  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
 
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -68,13 +77,12 @@ export const ArtistPage: React.FC = () => {
           const detailArtist: Artist | undefined = json.artist || json.data;
           if (!cancelled && detailArtist && detailArtist.id) {
             setArtist(detailArtist);
-            setAlbums(
-              Array.isArray(json.albums)
-                ? json.albums
-                : Array.isArray(json.data?.albums)
-                ? json.data.albums
-                : []
-            );
+            const loadedAlbums = Array.isArray(json.albums)
+              ? json.albums
+              : Array.isArray(json.data?.albums)
+              ? json.data.albums
+              : [];
+            setAlbums(loadedAlbums);
             setAnnouncements(
               Array.isArray(json.announcements)
                 ? json.announcements
@@ -88,6 +96,20 @@ export const ArtistPage: React.FC = () => {
                 : detailArtist.followerCount ?? 0
             );
             setIsFollowing(Boolean(json.isFollowing));
+
+            // Fetch physical products & merchandise
+            try {
+              const prodRes = await fetch(`/api/products?artistId=${encodeURIComponent(detailArtist.id)}`);
+              if (prodRes.ok) {
+                const prodJson = await prodRes.json();
+                if (!cancelled && Array.isArray(prodJson.data)) {
+                  setProducts(prodJson.data);
+                }
+              }
+            } catch {
+              // Non-blocking
+            }
+
             return;
           }
         }
@@ -114,6 +136,15 @@ export const ArtistPage: React.FC = () => {
           );
           setFollowerCount(localArtist.followerCount ?? 0);
           setIsFollowing(false);
+
+          fetch(`/api/products?artistId=${encodeURIComponent(localArtist.id)}`)
+            .then((r) => r.json())
+            .then((pj) => {
+              if (!cancelled && Array.isArray(pj.data)) {
+                setProducts(pj.data);
+              }
+            })
+            .catch(() => {});
         }
       }
     };
@@ -355,129 +386,363 @@ export const ArtistPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Published Discography */}
-      <section className="space-y-5">
-        <div className="flex items-baseline justify-between border-b border-[#242424] pb-2">
-          <h2 className="font-serif text-2xl font-bold text-[#F5F1EA]">Discography</h2>
-          <span className="text-xs font-mono text-[#6B6B6B]">
-            {albums.length} {albums.length === 1 ? 'release' : 'releases'}
-          </span>
-        </div>
+      {/* Storefront Section Navigation Bar */}
+      <div className="flex items-center gap-3 border-b border-[#242424] pb-3 overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => setActiveSection('discography')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-mono transition-colors ${
+            activeSection === 'discography'
+              ? 'bg-[#F28C45] text-black font-semibold'
+              : 'bg-[#181818] text-[#A5A5A5] hover:text-[#F5F1EA] border border-[#2A2A2A]'
+          }`}
+        >
+          <Disc3 className="w-3.5 h-3.5" />
+          <span>Discography</span>
+          <span className="text-[10px] opacity-75">({albums.length})</span>
+        </button>
 
-        {albums.length === 0 ? (
-          <div className="p-10 text-center rounded-2xl bg-[#161616] border border-[#262626] space-y-2">
-            <Disc3 className="w-8 h-8 text-[#6B6B6B] mx-auto" />
-            <p className="font-serif text-lg text-[#F5F1EA]">No published releases yet</p>
-            <p className="text-xs text-[#A5A5A5]">
-              Follow {artist.name} to be notified when their next pressing arrives.
-            </p>
+        <button
+          type="button"
+          onClick={() => setActiveSection('merch')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-mono transition-colors ${
+            activeSection === 'merch'
+              ? 'bg-[#F28C45] text-black font-semibold'
+              : 'bg-[#181818] text-[#A5A5A5] hover:text-[#F5F1EA] border border-[#2A2A2A]'
+          }`}
+        >
+          <Package className="w-3.5 h-3.5" />
+          <span>Merchandise &amp; Physical</span>
+          <span className="text-[10px] opacity-75">({products.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSection('announcements')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-mono transition-colors ${
+            activeSection === 'announcements'
+              ? 'bg-[#F28C45] text-black font-semibold'
+              : 'bg-[#181818] text-[#A5A5A5] hover:text-[#F5F1EA] border border-[#2A2A2A]'
+          }`}
+        >
+          <Megaphone className="w-3.5 h-3.5" />
+          <span>Studio Dispatches</span>
+          <span className="text-[10px] opacity-75">({announcements.length})</span>
+        </button>
+      </div>
+
+      {/* 1. Published Discography Section */}
+      {(activeSection === 'discography' || activeSection === 'merch') && (
+        <section className={`space-y-5 ${activeSection === 'merch' ? 'hidden' : ''}`}>
+          <div className="flex items-baseline justify-between border-b border-[#242424] pb-2">
+            <h2 className="font-serif text-2xl font-bold text-[#F5F1EA]">Discography</h2>
+            <span className="text-xs font-mono text-[#6B6B6B]">
+              {albums.length} {albums.length === 1 ? 'release' : 'releases'}
+            </span>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-6">
-            {albums.map((album) => {
-              const isCurrentPlaying =
-                isPlaying && currentTrack && album.tracks.some((t) => t.id === currentTrack.id);
-              const wishlisted = isWishlisted(album.id);
-              const purchased = isPurchased(album.id);
 
-              return (
-                <div
-                  key={album.id}
-                  onClick={() => navigate(`/album/${album.slug || album.id}`)}
-                  className="group relative flex flex-col bg-[#181818] hover:bg-[#1E1E1E] rounded-xl overflow-hidden border border-[#262626] hover:border-[#383838] transition-all duration-300 cursor-pointer shadow-lg hover:-translate-y-1"
-                >
-                  <div className="relative aspect-square w-full overflow-hidden bg-[#121212]">
-                    <img
-                      src={album.coverUrl}
-                      alt={album.title}
-                      loading="lazy"
-                      className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+          {albums.length === 0 ? (
+            <div className="p-10 text-center rounded-2xl bg-[#161616] border border-[#262626] space-y-2">
+              <Disc3 className="w-8 h-8 text-[#6B6B6B] mx-auto" />
+              <p className="font-serif text-lg text-[#F5F1EA]">No published releases yet</p>
+              <p className="text-xs text-[#A5A5A5]">
+                Follow {artist.name} to be notified when their next pressing arrives.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-6">
+              {albums.map((album) => {
+                const isCurrentPlaying =
+                  isPlaying && currentTrack && album.tracks.some((t) => t.id === currentTrack.id);
+                const wishlisted = isWishlisted(album.id);
+                const purchased = isPurchased(album.id);
+
+                return (
+                  <div
+                    key={album.id}
+                    onClick={() => navigate(`/album/${album.slug || album.id}`)}
+                    className="group relative flex flex-col bg-[#181818] hover:bg-[#1E1E1E] rounded-xl overflow-hidden border border-[#262626] hover:border-[#383838] transition-all duration-300 cursor-pointer shadow-lg hover:-translate-y-1"
+                  >
+                    <div className="relative aspect-square w-full overflow-hidden bg-[#121212]">
+                      <img
+                        src={album.coverUrl}
+                        alt={album.title}
+                        loading="lazy"
+                        className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500"
+                      />
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (isCurrentPlaying) togglePlay();
+                            else if (album.tracks[0]) playTrack(album, album.tracks[0]);
+                          }}
+                          className="w-12 h-12 rounded-full bg-[#F28C45] text-black flex items-center justify-center shadow-xl"
+                        >
+                          {isCurrentPlaying ? (
+                            <Pause className="w-5 h-5 fill-black" />
+                          ) : (
+                            <Play className="w-5 h-5 fill-black translate-x-0.5" />
+                          )}
+                        </button>
+                      </div>
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (isCurrentPlaying) togglePlay();
-                          else if (album.tracks[0]) playTrack(album, album.tracks[0]);
+                          toggleWishlist(album.id);
                         }}
-                        className="w-12 h-12 rounded-full bg-[#F28C45] text-black flex items-center justify-center shadow-xl"
+                        className={`absolute top-2.5 right-2.5 p-2 rounded-full backdrop-blur-md transition-all ${
+                          wishlisted
+                            ? 'bg-rose-500/80 text-white'
+                            : 'bg-black/60 text-[#A5A5A5] hover:text-white'
+                        }`}
                       >
-                        {isCurrentPlaying ? (
-                          <Pause className="w-5 h-5 fill-black" />
-                        ) : (
-                          <Play className="w-5 h-5 fill-black translate-x-0.5" />
+                        <Heart className={`w-3.5 h-3.5 ${wishlisted ? 'fill-white' : ''}`} />
+                      </button>
+                      {purchased && (
+                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/90 text-black text-[10px] font-mono font-bold">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                          <span>OWNED</span>
+                        </div>
+                      )}
+                      <div className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-black/80 text-xs font-mono text-[#F5F1EA] border border-white/10">
+                        ${album.price.toFixed(2)}
+                      </div>
+                    </div>
+
+                    <div className="p-4 flex flex-col flex-1 justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#242424] text-[#A5A5A5]">
+                            {album.genre}
+                          </span>
+                          <span className="text-[10px] font-mono text-[#6B6B6B]">
+                            {album.releaseDate}
+                          </span>
+                        </div>
+                        <h3 className="font-serif text-base font-semibold text-[#F5F1EA] group-hover:text-[#F28C45] line-clamp-1">
+                          {album.title}
+                        </h3>
+                      </div>
+
+                      <div className="pt-2 border-t border-[#242424] flex items-center justify-between text-xs text-[#6B6B6B]">
+                        <span className="text-[11px] font-mono">{album.tracks.length} tracks</span>
+                        <div className="flex items-center gap-2">
+                          {album.vinylPrice && (
+                            <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#241C14] text-[#F28C45] border border-[#F28C45]/20">
+                              Vinyl
+                            </span>
+                          )}
+                          {album.cassettePrice && (
+                            <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#262014] text-amber-400 border border-amber-400/20">
+                              Tape
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openCheckout(album, 'digital');
+                            }}
+                            className="flex items-center gap-1 text-[11px] font-mono text-[#F28C45] hover:text-[#E07B34] font-medium"
+                          >
+                            <ShoppingBag className="w-3 h-3" />
+                            <span>Buy</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 2. Physical Merchandise Section */}
+      {(activeSection === 'merch' || activeSection === 'discography') && (
+        <section className={`space-y-5 ${activeSection === 'discography' && products.length === 0 ? 'hidden' : ''}`}>
+          <div className="flex items-baseline justify-between border-b border-[#242424] pb-2">
+            <div>
+              <h2 className="font-serif text-2xl font-bold text-[#F5F1EA]">
+                Merchandise &amp; Physical Editions
+              </h2>
+              <p className="text-xs text-[#A5A5A5] mt-0.5">
+                Direct artist merchandise, vinyl pressings, cassettes, apparel, and limited physical editions.
+              </p>
+            </div>
+            <span className="text-xs font-mono text-[#6B6B6B]">
+              {products.length} {products.length === 1 ? 'item' : 'items'}
+            </span>
+          </div>
+
+          {products.length === 0 ? (
+            <div className="p-10 text-center rounded-2xl bg-[#161616] border border-[#262626] space-y-2">
+              <Package className="w-8 h-8 text-[#6B6B6B] mx-auto" />
+              <p className="font-serif text-lg text-[#F5F1EA]">No physical merchandise currently listed</p>
+              <p className="text-xs text-[#A5A5A5]">
+                Check back soon for vinyl represses, cassettes, and direct merchandise drops.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {products.map((prod) => {
+                const variants = prod.variants || [];
+                const selectedVariantId = selectedVariants[prod.id] || (variants[0]?.id || '');
+                const linkedAlbum = prod.albumId ? albums.find((a) => a.id === prod.albumId) : null;
+
+                const formatIcon =
+                  prod.productType === 'vinyl' ? (
+                    <Disc className="w-3.5 h-3.5 text-[#F28C45]" />
+                  ) : prod.productType === 'cassette' ? (
+                    <Radio className="w-3.5 h-3.5 text-amber-400" />
+                  ) : prod.productType === 'merch' ? (
+                    <Shirt className="w-3.5 h-3.5 text-sky-400" />
+                  ) : (
+                    <Package className="w-3.5 h-3.5 text-emerald-400" />
+                  );
+
+                const handleOrderProduct = (e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  if (linkedAlbum && (prod.productType === 'vinyl' || prod.productType === 'cassette')) {
+                    openCheckout(linkedAlbum, prod.productType);
+                    return;
+                  }
+                  if (linkedAlbum) {
+                    addToCart({
+                      albumId: linkedAlbum.id,
+                      format: 'digital',
+                      customPrice: prod.price,
+                    });
+                    showToast(`Added "${prod.title}" to cart`, 'success');
+                    return;
+                  }
+                  if (albums.length > 0) {
+                    addToCart({
+                      albumId: albums[0].id,
+                      format: 'digital',
+                      customPrice: prod.price,
+                    });
+                    showToast(`Added "${prod.title}" to cart`, 'success');
+                  } else {
+                    showToast(`Ordering ${prod.title} (simulated direct order)`, 'success');
+                  }
+                };
+
+                return (
+                  <article
+                    key={prod.id}
+                    className="flex flex-col bg-[#181818] rounded-xl overflow-hidden border border-[#262626] hover:border-[#383838] transition-all duration-300 shadow-lg"
+                  >
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#121212]">
+                      {prod.imageUrl ? (
+                        <img
+                          src={prod.imageUrl}
+                          alt={prod.title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-[#181818]">
+                          <Package className="w-12 h-12 text-[#3A3A3A]" />
+                        </div>
+                      )}
+
+                      <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/80 backdrop-blur-md border border-white/10 text-[10px] font-mono uppercase text-[#F5F1EA]">
+                          {formatIcon}
+                          <span>{prod.productType.replace('_', ' ')}</span>
+                        </span>
+                        {prod.isLimitedEdition && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#F28C45]/90 text-black text-[10px] font-mono font-bold">
+                            Limited {prod.editionSize ? `(${prod.editionSize} copies)` : 'Edition'}
+                          </span>
                         )}
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleWishlist(album.id);
-                      }}
-                      className={`absolute top-2.5 right-2.5 p-2 rounded-full backdrop-blur-md transition-all ${
-                        wishlisted
-                          ? 'bg-rose-500/80 text-white'
-                          : 'bg-black/60 text-[#A5A5A5] hover:text-white'
-                      }`}
-                    >
-                      <Heart className={`w-3.5 h-3.5 ${wishlisted ? 'fill-white' : ''}`} />
-                    </button>
-                    {purchased && (
-                      <div className="absolute top-2.5 left-2.5 flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/90 text-black text-[10px] font-mono font-bold">
-                        <Check className="w-3 h-3 stroke-[3]" />
-                        <span>OWNED</span>
+                        {prod.isPreorder && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-400/90 text-black text-[10px] font-mono font-bold">
+                            Pre-Order
+                          </span>
+                        )}
                       </div>
-                    )}
-                    <div className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-black/80 text-xs font-mono text-[#F5F1EA] border border-white/10">
-                      ${album.price.toFixed(2)}
-                    </div>
-                  </div>
 
-                  <div className="p-4 flex flex-col flex-1 justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#242424] text-[#A5A5A5]">
-                          {album.genre}
-                        </span>
-                        <span className="text-[10px] font-mono text-[#6B6B6B]">
-                          {album.releaseDate}
-                        </span>
+                      <div className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-black/85 backdrop-blur-md text-sm font-mono font-bold text-[#F5F1EA] border border-white/10">
+                        ${prod.price.toFixed(2)}
+                        {prod.compareAtPrice && (
+                          <span className="ml-1.5 text-xs text-[#A5A5A5] line-through font-normal">
+                            ${prod.compareAtPrice.toFixed(2)}
+                          </span>
+                        )}
                       </div>
-                      <h3 className="font-serif text-base font-semibold text-[#F5F1EA] group-hover:text-[#F28C45] line-clamp-1">
-                        {album.title}
-                      </h3>
                     </div>
 
-                    <div className="pt-2 border-t border-[#242424] flex items-center justify-between text-xs text-[#6B6B6B]">
-                      <span className="text-[11px] font-mono">{album.tracks.length} tracks</span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openCheckout(album, 'digital');
-                        }}
-                        className="flex items-center gap-1 text-[11px] font-mono text-[#F28C45] hover:text-[#E07B34] font-medium"
-                      >
-                        <ShoppingBag className="w-3 h-3" />
-                        <span>Buy</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                    <div className="p-5 flex flex-col flex-1 justify-between gap-4">
+                      <div className="space-y-2">
+                        <h3 className="font-serif text-lg font-semibold text-[#F5F1EA] leading-snug">
+                          {prod.title}
+                        </h3>
+                        <p className="text-xs text-[#A5A5A5] line-clamp-3 leading-relaxed">
+                          {prod.description}
+                        </p>
+                      </div>
 
-      {/* Artist Announcements */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-2 border-b border-[#242424] pb-2">
-          <Megaphone className="w-5 h-5 text-[#F28C45]" />
-          <h2 className="font-serif text-2xl font-bold text-[#F5F1EA]">
-            Studio Dispatches &amp; Announcements
+                      {/* Variant options if present */}
+                      {variants.length > 0 && (
+                        <div className="space-y-1.5 pt-1 border-t border-[#222222]">
+                          <label className="text-[10px] font-mono uppercase tracking-wider text-[#6B6B6B]">
+                            Select Option
+                          </label>
+                          <div className="flex flex-wrap gap-1.5">
+                            {variants.map((v) => (
+                              <button
+                                key={v.id}
+                                type="button"
+                                onClick={() =>
+                                  setSelectedVariants((prev) => ({ ...prev, [prod.id]: v.id }))
+                                }
+                                className={`px-2.5 py-1 rounded text-xs font-mono border transition-colors ${
+                                  selectedVariantId === v.id
+                                    ? 'bg-[#F28C45] text-black border-[#F28C45] font-semibold'
+                                    : 'bg-[#141414] text-[#A5A5A5] border-[#2E2E2E] hover:border-[#404040]'
+                                }`}
+                              >
+                                {v.title}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="pt-3 border-t border-[#222222] flex items-center justify-between text-xs">
+                        <span className="text-[11px] font-mono text-[#6B6B6B]">
+                          {prod.requiresShipping ? 'Ships worldwide' : 'Direct fulfillment'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleOrderProduct}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F28C45] hover:bg-[#FF9E5C] text-[#111111] font-semibold text-xs transition-colors shadow-md shadow-[#F28C45]/15"
+                        >
+                          <ShoppingBag className="w-3.5 h-3.5" />
+                          <span>Buy Direct</span>
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 3. Artist Announcements Section */}
+      {(activeSection === 'announcements' || activeSection === 'discography') && (
+        <section className="space-y-4">
+          <div className="flex items-center gap-2 border-b border-[#242424] pb-2">
+            <Megaphone className="w-5 h-5 text-[#F28C45]" />
+            <h2 className="font-serif text-2xl font-bold text-[#F5F1EA]">
+              Studio Dispatches &amp; Announcements
           </h2>
         </div>
 
@@ -508,6 +773,7 @@ export const ArtistPage: React.FC = () => {
           </div>
         )}
       </section>
+      )}
     </div>
   );
 };
