@@ -25,6 +25,7 @@ import { useStore } from '../context/StoreContext';
 import { usePlayer } from '../context/PlayerContext';
 import { useAuth } from '../context/AuthContext';
 import { INITIAL_ALBUMS, INITIAL_ANNOUNCEMENTS, INITIAL_ARTISTS } from '../services/mockData';
+import { VoiceNarrator } from '../components/VoiceNarrator';
 
 export const ArtistPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -329,60 +330,69 @@ export const ArtistPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Bio & Social Links */}
-        <div className="px-6 sm:px-8 pb-6 pt-2 border-t border-[#242424] flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <p className="text-sm text-[#D0CBC3] leading-relaxed max-w-3xl">
-            {artist.bio || 'Independent artist publishing directly to listeners on Needle.'}
-          </p>
+        {/* Bio, Voice Narration & Social Links */}
+        <div className="px-6 sm:px-8 pb-6 pt-4 border-t border-[#242424] space-y-4">
+          <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+            <p className="text-sm text-[#D0CBC3] leading-relaxed max-w-3xl">
+              {artist.bio || 'Independent artist publishing directly to listeners on Needle.'}
+            </p>
 
-          {artist.links && Object.keys(artist.links).length > 0 && (
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              {artist.links.website && (
-                <a
-                  href={artist.links.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-mono text-[#F28C45] hover:underline"
-                >
-                  <span>Website</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
-              {artist.links.instagram && (
-                <a
-                  href={artist.links.instagram}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-mono text-[#A5A5A5] hover:text-[#F5F1EA]"
-                >
-                  <span>Instagram</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
-              {artist.links.twitter && (
-                <a
-                  href={artist.links.twitter}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-mono text-[#A5A5A5] hover:text-[#F5F1EA]"
-                >
-                  <span>Twitter</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
-              {artist.links.mastodon && (
-                <a
-                  href={artist.links.mastodon}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-mono text-[#A5A5A5] hover:text-[#F5F1EA]"
-                >
-                  <span>Mastodon</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
-            </div>
-          )}
+            {artist.links && Object.keys(artist.links).length > 0 && (
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                {artist.links.website && (
+                  <a
+                    href={artist.links.website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-mono text-[#F28C45] hover:underline"
+                  >
+                    <span>Website</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+                {artist.links.instagram && (
+                  <a
+                    href={artist.links.instagram}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-mono text-[#A5A5A5] hover:text-[#F5F1EA]"
+                  >
+                    <span>Instagram</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+                {artist.links.twitter && (
+                  <a
+                    href={artist.links.twitter}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-mono text-[#A5A5A5] hover:text-[#F5F1EA]"
+                  >
+                    <span>Twitter</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+                {artist.links.mastodon && (
+                  <a
+                    href={artist.links.mastodon}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-mono text-[#A5A5A5] hover:text-[#F5F1EA]"
+                  >
+                    <span>Mastodon</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+
+          <VoiceNarrator
+            title={`Listen to ${artist.name}'s Biography`}
+            descriptionText={`${artist.name}. Based in ${artist.location || 'independent studio'}. ${artist.bio || 'Independent artist on Needle.'}`}
+            albumId={albums[0]?.id}
+            mood={albums[0]?.moods[0]}
+          />
         </div>
       </section>
 
