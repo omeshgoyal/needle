@@ -864,11 +864,30 @@ GRANT ALL PRIVILEGES ON
   public.listening_party_messages
 TO service_role;
 
+CREATE OR REPLACE FUNCTION public.is_discount_code_redeemable(p_discount_code_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.discount_codes dc
+    WHERE dc.id = p_discount_code_id
+      AND dc.is_active = true
+      AND dc.starts_at <= now()
+      AND (dc.expires_at IS NULL OR dc.expires_at >= now())
+      AND (dc.max_uses IS NULL OR dc.uses_count < dc.max_uses)
+  );
+$$;
+
 GRANT EXECUTE ON FUNCTION
   public.ensure_notification_preferences(),
   public.handle_comment_update(),
   public.handle_review_write(),
   public.validate_discount_code(UUID, TEXT),
+  public.is_discount_code_redeemable(UUID),
   public.redeem_download_code(TEXT),
   public.sync_conversation_last_message(),
   public.protect_message_update(),
@@ -1081,13 +1100,7 @@ CREATE POLICY "discount_redemptions_insert_own"
         SELECT 1 FROM public.orders o
         WHERE o.id = discount_redemptions.order_id AND o.user_id = auth.uid()
       )
-      AND EXISTS (
-        SELECT 1 FROM public.discount_codes dc
-        WHERE dc.id = discount_redemptions.discount_code_id
-          AND dc.is_active = true
-          AND dc.starts_at <= now()
-          AND (dc.expires_at IS NULL OR dc.expires_at >= now())
-      )
+      AND public.is_discount_code_redeemable(discount_redemptions.discount_code_id)
     )
   );
 

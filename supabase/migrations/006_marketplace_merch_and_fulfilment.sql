@@ -636,11 +636,35 @@ CREATE TRIGGER trg_orders_protect_immutable
   FOR EACH ROW
   EXECUTE FUNCTION public.protect_order_immutable_fields();
 
+CREATE OR REPLACE FUNCTION public.can_artist_fulfill_order(
+  p_artist_id UUID,
+  p_order_id UUID,
+  p_buyer_id UUID
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.artists a
+    JOIN public.orders o ON o.id = p_order_id
+    JOIN public.order_items oi ON oi.order_id = o.id
+    WHERE a.id = p_artist_id
+      AND a.owner_id = auth.uid()
+      AND o.user_id = p_buyer_id
+      AND oi.artist_id = p_artist_id
+  );
+$$;
+
 GRANT EXECUTE ON FUNCTION
   public.protect_product_privileged_fields(),
   public.protect_shipment_immutable_fields(),
   public.protect_preorder_immutable_fields(),
-  public.protect_order_immutable_fields()
+  public.protect_order_immutable_fields(),
+  public.can_artist_fulfill_order(UUID, UUID, UUID)
 TO authenticated, service_role;
 
 -- products RLS
@@ -877,19 +901,7 @@ CREATE POLICY "shipments_insert_buyer_or_artist"
         WHERE oi.order_id = shipments.order_id AND oi.artist_id = shipments.artist_id
       )
     )
-    OR (
-      EXISTS (
-        SELECT 1 FROM public.artists a
-        WHERE a.id = shipments.artist_id AND a.owner_id = auth.uid()
-      )
-      AND EXISTS (
-        SELECT 1 FROM public.orders o
-        JOIN public.order_items oi ON oi.order_id = o.id
-        WHERE o.id = shipments.order_id
-          AND o.user_id = shipments.buyer_id
-          AND oi.artist_id = shipments.artist_id
-      )
-    )
+    OR public.can_artist_fulfill_order(shipments.artist_id, shipments.order_id, shipments.buyer_id)
   );
 
 DROP POLICY IF EXISTS "shipments_update_artist_or_admin" ON public.shipments;
