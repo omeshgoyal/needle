@@ -194,7 +194,7 @@ export const PublicProfilePage: React.FC = () => {
             {artist && (
               <div className="pt-1">
                 <Link
-                  to={`/artists/${artist.slug || artist.id}`}
+                  to={`/artist/${artist.slug || artist.id}`}
                   className="inline-flex items-center gap-1.5 text-xs font-mono text-[#F28C45] hover:text-[#FF9E5C] transition-colors"
                 >
                   <span>Artist Page: {artist.name}</span>
