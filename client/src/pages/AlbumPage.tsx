@@ -23,6 +23,7 @@ import { useStore } from '../context/StoreContext';
 import { usePlayer } from '../context/PlayerContext';
 import { useAuth } from '../context/AuthContext';
 import { INITIAL_ALBUMS, INITIAL_ARTISTS } from '../services/mockData';
+import { VoiceNarrator } from '../components/VoiceNarrator';
 
 const RECENTLY_VIEWED_KEY = 'needle_recently_viewed';
 const MAX_RECENTLY_VIEWED = 20;
@@ -429,6 +430,14 @@ export const AlbumPage: React.FC = () => {
           )}
 
           <p className="text-sm text-[#C8C4BC] leading-relaxed">{album.description}</p>
+
+          {/* Voice Narration */}
+          <VoiceNarrator
+            title="Listen to Album Description"
+            descriptionText={`Now exploring "${album.title}" by ${album.artistName}. ${album.description} ${album.editorialNote ? `Curator note: ${album.editorialNote}` : ''}`}
+            albumId={album.id}
+            mood={album.moods[0]}
+          />
 
           {/* Moods & Tags */}
           <div className="flex flex-wrap items-center gap-2">
