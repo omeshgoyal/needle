@@ -207,9 +207,12 @@ export const api = {
   },
 
   // 4. Wishlist
-  async getWishlist(): Promise<string[]> {
+  async getWishlist(accessToken?: string): Promise<string[]> {
     try {
-      const res = await fetch(`${API_BASE}/wishlist`);
+      const headers: HeadersInit = accessToken
+        ? { Authorization: `Bearer ${accessToken}` }
+        : {};
+      const res = await fetch(`${API_BASE}/wishlist`, { headers });
       if (res.ok) {
         const json = await res.json();
         const raw = Array.isArray(json)
@@ -222,38 +225,91 @@ export const api = {
         const ids = raw.map((item: any) =>
           typeof item === 'string' ? item : item.albumId || item.id
         );
-        saveStoredWishlist(ids);
+        if (!accessToken) {
+          saveStoredWishlist(ids);
+        }
         return ids;
       }
+      if (accessToken) {
+        return [];
+      }
     } catch {
-      // Fallback
+      if (accessToken) {
+        return [];
+      }
     }
     return getStoredWishlist();
   },
 
-  async toggleWishlist(albumId: string): Promise<{ wishlist: string[]; isSaved: boolean }> {
+  async toggleWishlist(
+    albumId: string,
+    accessToken?: string
+  ): Promise<{ wishlist: string[]; isSaved: boolean }> {
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    };
+
+    try {
+      const res = await fetch(`${API_BASE}/wishlist`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(
+          accessToken
+            ? { albumId }
+            : {
+                albumId,
+                action: getStoredWishlist().includes(albumId) ? 'remove' : 'add',
+              }
+        ),
+      });
+
+      if (res.ok) {
+        const json = await res.json().catch(() => ({}));
+        const raw = Array.isArray(json.wishlist)
+          ? json.wishlist
+          : Array.isArray(json.data)
+          ? json.data
+          : [];
+        const serverIds = raw.map((item: any) =>
+          typeof item === 'string' ? item : item.albumId || item.id
+        );
+        if (!accessToken) {
+          saveStoredWishlist(serverIds);
+        }
+        return {
+          wishlist: serverIds,
+          isSaved:
+            typeof json.isWishlisted === 'boolean'
+              ? json.isWishlisted
+              : serverIds.includes(albumId),
+        };
+      }
+
+      const errJson = await res.json().catch(() => ({}));
+      if (accessToken) {
+        throw new Error(errJson?.error || 'Failed to update wishlist');
+      }
+    } catch (err) {
+      if (accessToken) {
+        throw err;
+      }
+    }
+
     const current = getStoredWishlist();
     const exists = current.includes(albumId);
     const updated = exists ? current.filter(id => id !== albumId) : [...current, albumId];
     saveStoredWishlist(updated);
-
-    try {
-      await fetch(`${API_BASE}/wishlist`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ albumId, action: exists ? 'remove' : 'add' }),
-      });
-    } catch {
-      // Ignored, local already persisted
-    }
-
     return { wishlist: updated, isSaved: !exists };
   },
 
   // 5. Collection / Purchases
-  async getCollection(): Promise<CollectionItem[]> {
+  async getCollection(accessToken?: string): Promise<CollectionItem[]> {
     try {
-      const res = await fetch(`${API_BASE}/collection`);
+      const headers: HeadersInit = accessToken
+        ? { Authorization: `Bearer ${accessToken}` }
+        : {};
+      const res = await fetch(`${API_BASE}/collection`, { headers });
       if (res.ok) {
         const json = await res.json();
         const items = Array.isArray(json)
@@ -263,21 +319,69 @@ export const api = {
           : Array.isArray(json.collection)
           ? json.collection
           : [];
-        saveStoredCollection(items);
+        if (!accessToken) {
+          saveStoredCollection(items);
+        }
         return items;
       }
+      if (accessToken) {
+        return [];
+      }
     } catch {
-      // Fallback
+      if (accessToken) {
+        return [];
+      }
     }
     return getStoredCollection();
   },
 
-  async purchaseAlbum(payload: {
-    albumId: string;
-    format: 'digital' | 'vinyl' | 'cassette';
-    pricePaid: number;
-    buyerEmail?: string;
-  }): Promise<CollectionItem> {
+  async purchaseAlbum(
+    payload: {
+      albumId: string;
+      format: 'digital' | 'vinyl' | 'cassette';
+      pricePaid: number;
+      buyerEmail?: string;
+    },
+    accessToken?: string
+  ): Promise<CollectionItem> {
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    };
+
+    let res: Response | null = null;
+    try {
+      res = await fetch(`${API_BASE}/collection`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+      });
+    } catch (err) {
+      if (accessToken) {
+        throw err;
+      }
+    }
+
+    if (res) {
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.error || 'Purchase failed');
+      }
+
+      const serverItem: CollectionItem | undefined =
+        json?.data || json?.item || (json?.id && json?.albumId ? json : undefined);
+
+      if (serverItem) {
+        if (!accessToken) {
+          const current = getStoredCollection();
+          const updated = [serverItem, ...current.filter(item => item.albumId !== serverItem.albumId)];
+          saveStoredCollection(updated);
+        }
+        return serverItem;
+      }
+    }
+
+    // Local fallback for offline/unit tests without auth
     const album = INITIAL_ALBUMS.find(a => a.id === payload.albumId);
     if (!album) throw new Error('Album not found');
 
@@ -296,20 +400,10 @@ export const api = {
     const updated = [newItem, ...current.filter(item => item.albumId !== album.id)];
     saveStoredCollection(updated);
 
-    try {
-      await fetch(`${API_BASE}/collection`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-    } catch {
-      // Local is already saved
-    }
-
     return newItem;
   },
 
-  // 6. Discover by Mood (The ONE Beat Point)
+  // 6. Discover by Mood
   async discoverByMood(request: DiscoveryRequest): Promise<DiscoveryResult[]> {
     try {
       const res = await fetch(`${API_BASE}/discover`, {

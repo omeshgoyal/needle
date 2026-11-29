@@ -69,7 +69,7 @@ export const CheckoutModalMockup: React.FC<CheckoutModalProps> = ({
 
         {!isSuccess ? (
           <div>
-            {/* Hackathon Compliance Disclosure Banner */}
+            {/* Simulated Checkout Disclosure Banner */}
             <div className="mb-6 flex items-start gap-2.5 p-3 rounded-xl bg-[#F28C45]/10 border border-[#F28C45]/30 text-[#FDBA74] text-xs">
               <Info size={16} className="shrink-0 mt-0.5 text-[#F28C45]" />
               <p className="leading-relaxed">

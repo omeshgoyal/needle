@@ -486,7 +486,7 @@ export function generateAlbumNarrationText(album: Partial<Album>, mood?: Mood): 
 }
 
 /**
- * Generate narration script for the ONE Beat Point: Mood Discovery match explanation
+ * Generate narration script for optional Mood Discovery match explanation
  */
 export function generateMoodDiscoveryNarrationText(
   mood: Mood,

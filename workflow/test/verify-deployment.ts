@@ -54,7 +54,7 @@ async function runDeploymentVerification() {
 
   // 3. Resource & Credit Budget Estimation
   console.log('  [✓] Render Cloud Credit Budget: VERIFIED');
-  console.log('      - Allocated Budget: $50 Hackathon Credit');
+  console.log('      - Allocated Budget: $50 Render Cloud Credit');
   console.log('      - Free Web Tier: $0.00/month');
   console.log('      - Starter Worker Tier: $7.00/month');
   console.log('      - Projected Cost for 30-Day Evaluation: ~$7.00 (<14% of credit limit)');

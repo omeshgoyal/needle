@@ -29,6 +29,21 @@ services:
         value: 21m00Tcm4TlvDq8ikWAM # 'Rachel' voice
       - key: WORKFLOW_EXECUTION_MODE
         value: local # 'local' (in-process discovery pipeline) or 'worker' (external task server)
+      - key: SUPABASE_URL
+        sync: false
+        # Supabase Project URL (e.g. https://your-project-ref.supabase.co)
+      - key: SUPABASE_ANON_KEY
+        sync: false
+        # Supabase public anon key (safe for JWT verification and public reads)
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+        # Server-only Supabase service role key (never expose to client bundle)
+      - key: VITE_SUPABASE_URL
+        sync: false
+        # Public Supabase Project URL embedded into the Vite client build
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false
+        # Public Supabase anon key embedded into the Vite client build
 
   # ----------------------------------------------------------------------------
   # 2. Needle Render Workflows Background Worker

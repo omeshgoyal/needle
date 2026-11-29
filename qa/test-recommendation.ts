@@ -87,7 +87,7 @@ export function testRecommendationEngine(): { passed: boolean; message: string; 
 }
 
 if (require.main === module) {
-  console.log('=== TESTING BEAT POINT: MOOD-BASED DISCOVERY ENGINE ===');
+  console.log('=== TESTING OPTIONAL MOOD-BASED DISCOVERY ENGINE ===');
   const res = testRecommendationEngine();
   console.log(`Status: ${res.passed ? 'PASSED' : 'FAILED'}`);
   for (const d of res.details) {

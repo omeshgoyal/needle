@@ -7,8 +7,8 @@ console.log('🧪 Starting Needle Client Verification Tests...\n');
 
 // 1. Catalogue Verification
 console.log('1. Verifying Initial Catalogue & Contracts...');
-assert.strictEqual(INITIAL_ALBUMS.length, 16, 'Catalogue must contain exactly 16 albums');
-assert.strictEqual(INITIAL_ARTISTS.length, 16, 'Catalogue must contain exactly 16 artists');
+assert.strictEqual(INITIAL_ALBUMS.length, 34, 'Catalogue must contain exactly 34 albums');
+assert.strictEqual(INITIAL_ARTISTS.length, 18, 'Catalogue must contain exactly 18 artists');
 
 const expectedGenres = ['Ambient', 'Indie Rock', 'Electronic', 'Jazz', 'Lo-fi', 'Alternative', 'Folk', 'Experimental'];
 expectedGenres.forEach(genre => {
@@ -21,7 +21,7 @@ expectedMoods.forEach(mood => {
   const found = INITIAL_ALBUMS.some(a => a.moods.includes(mood as any));
   assert.ok(found, `Expected at least one album with mood: ${mood}`);
 });
-console.log('✅ 16 Albums & Artists verified across all 8 genres and 6 moods.');
+console.log('✅ 34 Albums & 18 Artists verified across all 8 genres and 6 moods.');
 
 // 2. Step 1 Discover - Filter & Search API
 console.log('\n2. Verifying Step 1 Discover Filtering...');
@@ -76,8 +76,8 @@ console.log('\n2. Verifying Step 1 Discover Filtering...');
   assert.ok(collection.some(c => c.albumId === firstAlbum.id), 'Purchased album must appear in collection');
   console.log('✅ Simulated checkout & Collection display validated.');
 
-  // 7. The ONE Beat Point - Mood Discovery Engine
-  console.log('\n7. Verifying The ONE Beat Point: Mood Discovery Engine...');
+  // 7. Optional Mood Discovery Engine
+  console.log('\n7. Verifying Optional Mood Discovery Engine...');
   const recs = await api.discoverByMood({ mood: 'Dreamy', genre: 'Ambient' });
   assert.ok(recs.length > 0, 'Mood discovery must return recommendations');
   assert.ok(recs[0].matchScore >= 50, 'Recommendation match score should be high');

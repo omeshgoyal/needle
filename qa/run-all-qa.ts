@@ -10,7 +10,7 @@ export async function runAllQATests(): Promise<{
     security: boolean;
     compliance: boolean;
     coreLoop: boolean;
-    beatPoint: boolean;
+    moodDiscovery: boolean;
     elevenlabs: boolean;
   };
   details: Record<string, any>;
@@ -31,7 +31,7 @@ export async function runAllQATests(): Promise<{
   }
 
   // 2. Compliance Audit
-  console.log('\n--- [2/5] RUNNING COMPETITION COMPLIANCE AUDIT ---');
+  console.log('\n--- [2/5] RUNNING COMPLIANCE AUDIT ---');
   const compResults = runComplianceAudit();
   const compPassed = compResults.every((r) => r.passed);
   for (const r of compResults) {
@@ -41,11 +41,11 @@ export async function runAllQATests(): Promise<{
     }
   }
 
-  // 3. Beat Point: Mood-based Discovery Engine
-  console.log('\n--- [3/5] RUNNING BEAT POINT (MOOD DISCOVERY ENGINE) TEST ---');
-  const beatResults = testRecommendationEngine();
-  const beatPassed = beatResults.passed;
-  for (const d of beatResults.details) {
+  // 3. Optional Mood Discovery Engine
+  console.log('\n--- [3/5] RUNNING OPTIONAL MOOD DISCOVERY ENGINE TEST ---');
+  const moodResults = testRecommendationEngine();
+  const moodPassed = moodResults.passed;
+  for (const d of moodResults.details) {
     console.log(`  [${d.passed ? '✓ PASS' : '✗ FAIL'}] ${d.test}`);
     if (d.topAlbum) console.log(`      • Top Album: "${d.topAlbum}" (Score: ${d.topScore || d.score}%)`);
     if (d.explanation) console.log(`      • Sample Rationale: "${d.explanation.slice(0, 90)}..."`);
@@ -70,13 +70,13 @@ export async function runAllQATests(): Promise<{
     console.log(`      • ${r.details}`);
   }
 
-  const allPassed = secPassed && compPassed && beatPassed && elPassed && corePassed;
+  const allPassed = secPassed && compPassed && moodPassed && elPassed && corePassed;
 
   console.log('\n================================================================');
   console.log(`VERIFICATION SUMMARY: ${allPassed ? 'ALL SUITES PASSED (100%)' : 'FAILURES DETECTED'}`);
   console.log(`  1. Security Audit:               ${secPassed ? 'PASS' : 'FAIL'}`);
-  console.log(`  2. Competition Compliance:       ${compPassed ? 'PASS' : 'FAIL'}`);
-  console.log(`  3. The ONE Beat Point (Mood):    ${beatPassed ? 'PASS' : 'FAIL'}`);
+  console.log(`  2. Compliance Audit:             ${compPassed ? 'PASS' : 'FAIL'}`);
+  console.log(`  3. Optional Mood Discovery:      ${moodPassed ? 'PASS' : 'FAIL'}`);
   console.log(`  4. ElevenLabs Narration & Cache: ${elPassed ? 'PASS' : 'FAIL'}`);
   console.log(`  5. 5-Step Core Loop End-to-End:  ${corePassed ? 'PASS' : 'FAIL'}`);
   console.log('================================================================\n');
@@ -86,14 +86,14 @@ export async function runAllQATests(): Promise<{
     summary: {
       security: secPassed,
       compliance: compPassed,
-      beatPoint: beatPassed,
+      moodDiscovery: moodPassed,
       elevenlabs: elPassed,
       coreLoop: corePassed,
     },
     details: {
       security: secResults,
       compliance: compResults,
-      beatPoint: beatResults,
+      moodDiscovery: moodResults,
       elevenlabs: elResults,
       coreLoop: coreResults,
     }

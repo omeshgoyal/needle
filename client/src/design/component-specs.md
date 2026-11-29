@@ -51,7 +51,7 @@ The persistent bottom audio anchor. Keeps music uninterrupted while fans browse,
 ## 3. Mood Discovery Drawer / Section (`MoodDiscovery`)
 
 ### Purpose
-The **ONE Beat Point** of Needle. An interactive, editorial music discovery engine pairing listener psychological states with compatible independent music.
+An optional interactive, editorial music discovery feature pairing listener psychological states with compatible independent music.
 
 ### Anatomy
 - **Header**: Editorial headline: *"How do you want to feel right now?"* with subtitle explaining the deterministic curation algorithm.
@@ -104,7 +104,7 @@ Direct-to-artist simulated purchase flow demonstrating Bandcamp's famous equitab
 ### Anatomy
 - **Modal Backdrop**: `fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4`.
 - **Dialog Box**: `max-w-lg w-full bg-[#1A1A1A] border border-[#2C2C2C] rounded-2xl p-6 sm:p-8 shadow-2xl`.
-- **Hackathon Compliance Notice**:
+- **Simulated Checkout Notice**:
   - Banner: *"Demo Purchase - No real payment processed. Simulated checkout supporting independent artists."* (`bg-[#F28C45]/10 border border-[#F28C45]/30 text-[#FDBA74] text-xs px-3 py-2 rounded-lg flex items-center gap-2`).
 - **Format Selector Tabs**:
   - Digital Download (FLAC / MP3 320kbps) - `$9.99`

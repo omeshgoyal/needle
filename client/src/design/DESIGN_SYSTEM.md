@@ -41,7 +41,7 @@ Needle reimagines the tactile warmth of crate-digging in a brick-and-mortar reco
 
 ## 3. The 6 Signature Discovery Moods
 
-Needle's **ONE Beat Point** connects listeners through psychological mood resonance:
+Needle's optional **Mood Discovery** feature connects listeners through psychological mood resonance:
 
 | Mood | Color Token | Hex | Psychological Resonance |
 |------|-------------|-----|-------------------------|

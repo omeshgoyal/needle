@@ -1,4 +1,5 @@
 import React from 'react';
+import { useInRouterContext, useNavigate } from 'react-router-dom';
 import { Play, Pause, Heart, Check, ShoppingBag } from 'lucide-react';
 import { Album } from '../types';
 import { usePlayer } from '../context/PlayerContext';
@@ -8,13 +9,25 @@ interface AlbumCardProps {
   album: Album;
 }
 
-export const AlbumCard: React.FC<AlbumCardProps> = ({ album }) => {
+interface AlbumCardContentProps extends AlbumCardProps {
+  navigate: ((to: string) => void) | null;
+}
+
+const AlbumCardContent: React.FC<AlbumCardContentProps> = ({ album, navigate }) => {
   const { playTrack, currentTrack, isPlaying, togglePlay } = usePlayer();
   const { openAlbumDetail, toggleWishlist, isWishlisted, isPurchased, openCheckout } = useStore();
 
   const isCurrentPlaying = isPlaying && currentTrack && album.tracks.some(t => t.id === currentTrack.id);
   const wishlisted = isWishlisted(album.id);
   const purchased = isPurchased(album.id);
+
+  const handleCardClick = () => {
+    if (navigate) {
+      navigate(`/album/${album.slug || album.id}`);
+    } else {
+      openAlbumDetail(album);
+    }
+  };
 
   const handlePlayClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -37,7 +50,7 @@ export const AlbumCard: React.FC<AlbumCardProps> = ({ album }) => {
 
   return (
     <div
-      onClick={() => openAlbumDetail(album)}
+      onClick={handleCardClick}
       className="group relative flex flex-col bg-[#181818] hover:bg-[#1E1E1E] rounded-xl overflow-hidden border border-[#262626] hover:border-[#383838] transition-all duration-300 cursor-pointer shadow-lg hover:shadow-2xl hover:-translate-y-1"
     >
       {/* Artwork Container */}
@@ -145,4 +158,17 @@ export const AlbumCard: React.FC<AlbumCardProps> = ({ album }) => {
       </div>
     </div>
   );
+};
+
+const AlbumCardWithRouter: React.FC<AlbumCardProps> = ({ album }) => {
+  const navigate = useNavigate();
+  return <AlbumCardContent album={album} navigate={navigate} />;
+};
+
+export const AlbumCard: React.FC<AlbumCardProps> = ({ album }) => {
+  const inRouter = useInRouterContext();
+  if (inRouter) {
+    return <AlbumCardWithRouter album={album} />;
+  }
+  return <AlbumCardContent album={album} navigate={null} />;
 };

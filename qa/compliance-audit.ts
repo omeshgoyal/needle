@@ -13,35 +13,37 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 export function runComplianceAudit(): ComplianceResult[] {
   const results: ComplianceResult[] = [];
 
-  // Check 1: ONE Beat Point Claim Check
-  // Hackathon strictly requires claiming only ONE beat point.
-  // The beat point must be: "Mood-based Discovery Engine" (or Discover by Mood).
+  // Check 1: Optional Mood Discovery Check
+  // Mood-based Discovery is documented as an optional feature with no Beat Point claims.
   const readmePath = path.join(ROOT_DIR, 'README.md');
-  const docsDir = path.join(ROOT_DIR, 'docs');
-  let beatPointFindings: string[] = [];
+  const moodFindings: string[] = [];
 
-  if (fs.existsSync(readmePath)) {
+  if (!fs.existsSync(readmePath)) {
+    moodFindings.push('README.md not found');
+  } else {
     const readme = fs.readFileSync(readmePath, 'utf-8');
     const lower = readme.toLowerCase();
 
-    // Verify Mood-based Discovery is featured
     if (!lower.includes('mood-based discovery') && !lower.includes('mood discovery') && !lower.includes('discover by mood')) {
-      beatPointFindings.push('README does not prominently feature the ONE Beat Point: Mood-based Discovery Engine');
+      moodFindings.push('README does not document Mood-based Discovery');
     }
 
-    // Check if multiple competing beat points are claimed
-    if (lower.includes('second beat point') || lower.includes('beat point 2') || lower.includes('two beat points')) {
-      beatPointFindings.push('README appears to claim more than one beat point');
+    if (!lower.includes('optional')) {
+      moodFindings.push('README does not clearly frame Mood Discovery as an optional feature');
+    }
+
+    if (lower.includes('beat point')) {
+      moodFindings.push('README contains unapproved Beat Point terminology');
     }
   }
 
   results.push({
-    name: 'Single Beat Point Compliance',
-    passed: beatPointFindings.length === 0,
-    details: beatPointFindings.length === 0
-      ? 'Verified single Beat Point: Mood-based Discovery Engine'
-      : 'Beat point compliance issue detected',
-    findings: beatPointFindings,
+    name: 'Optional Mood Discovery Check',
+    passed: moodFindings.length === 0,
+    details: moodFindings.length === 0
+      ? 'Verified Mood Discovery is documented as an optional feature with no unapproved Beat Point claims'
+      : 'Mood Discovery documentation check failed',
+    findings: moodFindings,
   });
 
   // Check 2: Bandcamp Trademark & Asset Audit
@@ -85,39 +87,38 @@ export function runComplianceAudit(): ComplianceResult[] {
     findings: trademarkFindings,
   });
 
-  // Check 3: Explicit Disclosure of Mocks
-  // Mocks must be explicitly disclosed:
-  // - Checkout: "Demo Purchase - No real payment processed" (or simulated)
-  // - Audio Previews: royalty-free or synthetic
-  // - Voice: AI generated / simulated voice
-  let mockFindings: string[] = [];
+  // Check 3: Explicit Disclosure of Mocks & Simulated Checkout
+  // Simulated checkout must be explicitly disclosed in UI and documentation:
+  // - CheckoutPage.tsx & CheckoutModal.tsx: "Simulated" / "Demo" / "No real payment"
+  // - README.md: explicit simulated-checkout disclosure
+  const mockFindings: string[] = [];
   const checkoutFiles = [
+    path.join(ROOT_DIR, 'client', 'src', 'pages', 'CheckoutPage.tsx'),
     path.join(ROOT_DIR, 'client', 'src', 'components', 'CheckoutModal.tsx'),
-    path.join(ROOT_DIR, 'client', 'src', 'components', 'checkout', 'CheckoutModal.tsx'),
-    path.join(ROOT_DIR, 'client', 'src', 'components', 'Checkout.tsx'),
   ];
-  let foundCheckout = false;
   for (const cf of checkoutFiles) {
-    if (fs.existsSync(cf)) {
-      foundCheckout = true;
-      const content = fs.readFileSync(cf, 'utf-8');
-      if (
-        !content.includes('Demo') &&
-        !content.includes('Simulated') &&
-        !content.includes('No real payment') &&
-        !content.includes('mock')
-      ) {
-        mockFindings.push(`Checkout component (${path.relative(ROOT_DIR, cf)}) does not explicitly disclose simulated/demo checkout`);
-      }
+    const rel = path.relative(ROOT_DIR, cf);
+    if (!fs.existsSync(cf)) {
+      mockFindings.push(`Expected checkout file not found: ${rel}`);
+      continue;
+    }
+    const content = fs.readFileSync(cf, 'utf-8');
+    const lower = content.toLowerCase();
+    if (
+      !lower.includes('simulated') &&
+      !lower.includes('demo') &&
+      !lower.includes('no real payment')
+    ) {
+      mockFindings.push(`Checkout component (${rel}) does not explicitly disclose simulated/demo checkout`);
     }
   }
 
-  // Also check if README discloses mocks
+  // Also check if README explicitly discloses simulated checkout
   if (fs.existsSync(readmePath)) {
     const readme = fs.readFileSync(readmePath, 'utf-8');
     const lower = readme.toLowerCase();
-    if (!lower.includes('mock') && !lower.includes('simulat') && !lower.includes('demo')) {
-      mockFindings.push('README does not contain explicit disclosure of simulated checkout or mocks');
+    if (!lower.includes('simulated checkout') && !lower.includes('no real payment') && !lower.includes('simulat')) {
+      mockFindings.push('README does not contain explicit disclosure of simulated checkout');
     }
   }
 
@@ -125,8 +126,8 @@ export function runComplianceAudit(): ComplianceResult[] {
     name: 'Explicit Disclosure of Mocks',
     passed: mockFindings.length === 0,
     details: mockFindings.length === 0
-      ? 'All mock services (checkout, preview audio, AI voice) are disclosed'
-      : 'Missing explicit mock disclosures',
+      ? 'Simulated checkout disclosures verified across CheckoutPage.tsx, CheckoutModal.tsx, and README.md'
+      : 'Missing explicit simulated-checkout disclosures',
     findings: mockFindings,
   });
 

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useInRouterContext, useNavigate } from 'react-router-dom';
 import {
   X,
   ShoppingBag,
@@ -6,15 +7,20 @@ import {
   Radio,
   FileAudio,
   CheckCircle2,
-  Sparkles,
   Heart,
   ShieldCheck,
   ArrowRight,
+  AlertCircle,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { usePlayer } from '../context/PlayerContext';
+import { useAuth } from '../context/AuthContext';
 
-export const CheckoutModal: React.FC = () => {
+interface CheckoutModalContentProps {
+  navigate: ((to: string) => void) | null;
+}
+
+const CheckoutModalContent: React.FC<CheckoutModalContentProps> = ({ navigate }) => {
   const {
     checkoutModalOpen,
     checkoutAlbum,
@@ -25,19 +31,24 @@ export const CheckoutModal: React.FC = () => {
   } = useStore();
 
   const { playTrack } = usePlayer();
+  const { user, profile } = useAuth();
+
+  const defaultEmail = user?.email || profile?.email || 'listener@needle.fm';
 
   const [selectedFormat, setSelectedFormat] = useState<'digital' | 'vinyl' | 'cassette'>(checkoutFormat);
   const [tip, setTip] = useState<number>(2.0);
-  const [buyerEmail, setBuyerEmail] = useState<string>('listener@needle.fm');
-  const [buyerName, setBuyerName] = useState<string>('Independent Fan');
+  const [buyerEmail, setBuyerEmail] = useState<string>(defaultEmail);
   const [isProcessing, setIsProcessing] = useState(false);
   const [purchaseSuccess, setPurchaseSuccess] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Sync format with initial props when opened
+  // Sync format and buyer email with initial props when opened
   React.useEffect(() => {
     setSelectedFormat(checkoutFormat);
     setPurchaseSuccess(false);
-  }, [checkoutModalOpen, checkoutFormat]);
+    setErrorMessage(null);
+    setBuyerEmail(user?.email || profile?.email || 'listener@needle.fm');
+  }, [checkoutModalOpen, checkoutFormat, user?.email, profile?.email]);
 
   if (!checkoutModalOpen || !checkoutAlbum) return null;
 
@@ -53,6 +64,7 @@ export const CheckoutModal: React.FC = () => {
   const handleConfirmPurchase = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsProcessing(true);
+    setErrorMessage(null);
 
     try {
       await completePurchase({
@@ -61,8 +73,8 @@ export const CheckoutModal: React.FC = () => {
         buyerEmail,
       });
       setPurchaseSuccess(true);
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Could not complete simulated purchase.');
     } finally {
       setIsProcessing(false);
     }
@@ -70,7 +82,11 @@ export const CheckoutModal: React.FC = () => {
 
   const handleGoToCollection = () => {
     closeCheckout();
-    setActiveTab('collection');
+    if (navigate) {
+      navigate('/collection');
+    } else {
+      setActiveTab('collection');
+    }
   };
 
   const handlePlayNow = () => {
@@ -106,7 +122,7 @@ export const CheckoutModal: React.FC = () => {
         <div className="bg-[#241C14] border-b border-[#F28C45]/20 px-6 py-2.5 flex items-center gap-2 text-xs text-[#F28C45]">
           <ShieldCheck className="w-4 h-4 shrink-0" />
           <p className="font-mono text-[11px]">
-            Demo Purchase — No real payment processed. Supporting independent artists.
+            Simulated Demo Purchase — No real payment processed. Supporting independent artists.
           </p>
         </div>
 
@@ -166,6 +182,15 @@ export const CheckoutModal: React.FC = () => {
         ) : (
           /* Checkout Form */
           <form onSubmit={handleConfirmPurchase} className="p-6 space-y-5">
+            {errorMessage && (
+              <div
+                role="alert"
+                className="rounded-xl bg-red-950/40 border border-red-500/40 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-red-200"
+              >
+                <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
             
             {/* Album Summary Card */}
             <div className="flex items-center gap-4 p-3 rounded-xl bg-[#141414] border border-[#262626]">
@@ -327,4 +352,17 @@ export const CheckoutModal: React.FC = () => {
       </div>
     </div>
   );
+};
+
+const CheckoutModalWithRouter: React.FC = () => {
+  const navigate = useNavigate();
+  return <CheckoutModalContent navigate={navigate} />;
+};
+
+export const CheckoutModal: React.FC = () => {
+  const inRouter = useInRouterContext();
+  if (inRouter) {
+    return <CheckoutModalWithRouter />;
+  }
+  return <CheckoutModalContent navigate={null} />;
 };

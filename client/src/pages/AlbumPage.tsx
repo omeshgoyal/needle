@@ -18,14 +18,13 @@ import {
   Trash2,
   Volume2,
 } from 'lucide-react';
-import { Album, Artist, CartItem, Comment, ReleaseFormat } from '../types';
+import { Album, Artist, Comment, ReleaseFormat } from '../types';
 import { useStore } from '../context/StoreContext';
 import { usePlayer } from '../context/PlayerContext';
 import { useAuth } from '../context/AuthContext';
 import { INITIAL_ALBUMS, INITIAL_ARTISTS } from '../services/mockData';
 
 const RECENTLY_VIEWED_KEY = 'needle_recently_viewed';
-const CART_STORAGE_KEY = 'needle_cart';
 const MAX_RECENTLY_VIEWED = 20;
 
 function formatDuration(sec: number): string {
@@ -50,34 +49,6 @@ function recordAlbumView(album: Album): void {
     const updated = [album, ...filtered].slice(0, MAX_RECENTLY_VIEWED);
     window.localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(updated));
     window.dispatchEvent(new CustomEvent('needle:history-updated', { detail: { album } }));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-function persistLocalCartItem(album: Album, format: ReleaseFormat, unitPrice: number): void {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    const raw = window.localStorage.getItem(CART_STORAGE_KEY);
-    const current: CartItem[] = raw ? JSON.parse(raw) : [];
-    const safe = Array.isArray(current) ? current : [];
-    const existing = safe.find((i) => i.albumId === album.id && i.format === format);
-    if (existing) {
-      existing.quantity = format === 'digital' ? 1 : existing.quantity + 1;
-      existing.unitPrice = unitPrice;
-    } else {
-      safe.push({
-        id: `ci-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        albumId: album.id,
-        album,
-        format,
-        quantity: 1,
-        unitPrice,
-        addedAt: new Date().toISOString(),
-      });
-    }
-    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(safe));
-    window.dispatchEvent(new CustomEvent('needle:cart-updated', { detail: { items: safe } }));
   } catch {
     // Ignore storage errors
   }
@@ -253,33 +224,13 @@ export const AlbumPage: React.FC = () => {
   const handleAddToCart = async () => {
     setAddingToCart(true);
     try {
-      const storeAddToCart = (storeCtx as unknown as {
-        addToCart?: (album: Album, format: ReleaseFormat, quantity?: number) => Promise<void>;
-      }).addToCart;
-
-      if (typeof storeAddToCart === 'function') {
-        await storeAddToCart(album, activeFormatObj.key, 1);
-      } else {
-        persistLocalCartItem(album, activeFormatObj.key, activeFormatObj.price);
-        if (accessToken) {
-          await fetch('/api/cart', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${accessToken}`,
-            },
-            body: JSON.stringify({
-              albumId: album.id,
-              format: activeFormatObj.key,
-              quantity: 1,
-            }),
-          }).catch(() => {});
-        }
-        showToast(
-          `Added "${album.title}" (${activeFormatObj.label}) to cart`,
-          'success'
-        );
-      }
+      await storeCtx.addToCart({
+        albumId: album.id,
+        format: activeFormatObj.key,
+        quantity: 1,
+      });
+    } catch (err: any) {
+      showToast(err?.message || 'Could not add release to cart.', 'info');
     } finally {
       setAddingToCart(false);
     }

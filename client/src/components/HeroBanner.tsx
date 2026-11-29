@@ -1,9 +1,14 @@
 import React from 'react';
+import { useInRouterContext, useNavigate } from 'react-router-dom';
 import { Play, Pause, Compass, Sparkles, Heart } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { usePlayer } from '../context/PlayerContext';
 
-export const HeroBanner: React.FC = () => {
+interface HeroBannerContentProps {
+  navigate: ((to: string) => void) | null;
+}
+
+const HeroBannerContent: React.FC<HeroBannerContentProps> = ({ navigate }) => {
   const { albums, openAlbumDetail, openCheckout, toggleWishlist, isWishlisted, setActiveTab } = useStore();
   const { currentTrack, isPlaying, playTrack, togglePlay } = usePlayer();
 
@@ -19,6 +24,22 @@ export const HeroBanner: React.FC = () => {
       togglePlay();
     } else {
       playTrack(featuredAlbum, featuredAlbum.tracks[0]);
+    }
+  };
+
+  const handleExploreRecord = () => {
+    if (navigate) {
+      navigate(`/album/${featuredAlbum.slug || featuredAlbum.id}`);
+    } else {
+      openAlbumDetail(featuredAlbum);
+    }
+  };
+
+  const handleTryMoodEngine = () => {
+    if (navigate) {
+      navigate('/mood-discovery');
+    } else {
+      setActiveTab('mood-engine');
     }
   };
 
@@ -79,7 +100,7 @@ export const HeroBanner: React.FC = () => {
             </button>
 
             <button
-              onClick={() => openAlbumDetail(featuredAlbum)}
+              onClick={handleExploreRecord}
               className="flex items-center gap-2 px-5 py-3 rounded-full bg-[#242424] hover:bg-[#2C2C2C] text-[#F5F1EA] text-sm font-medium border border-[#383838] transition-all"
             >
               <Compass className="w-4 h-4 text-[#A5A5A5]" />
@@ -111,7 +132,7 @@ export const HeroBanner: React.FC = () => {
 
           {/* Discover by Mood Prompt Banner */}
           <div
-            onClick={() => setActiveTab('mood-engine')}
+            onClick={handleTryMoodEngine}
             className="cursor-pointer group flex items-center justify-between p-3 rounded-xl bg-[#161616]/80 hover:bg-[#1E1E1E] border border-[#2A2A2A] hover:border-[#F28C45]/40 transition-all mt-3"
           >
             <div className="flex items-center gap-2.5">
@@ -134,7 +155,7 @@ export const HeroBanner: React.FC = () => {
         </div>
 
         {/* Right Artwork with Vinyl Sleeve Peek effect */}
-        <div className="relative group cursor-pointer" onClick={() => openAlbumDetail(featuredAlbum)}>
+        <div className="relative group cursor-pointer" onClick={handleExploreRecord}>
           <div className="relative w-56 h-56 sm:w-64 sm:h-64 lg:w-72 lg:h-72">
             
             {/* Spinning Vinyl Record (sliding out on hover or active play) */}
@@ -188,4 +209,17 @@ export const HeroBanner: React.FC = () => {
       </div>
     </section>
   );
+};
+
+const HeroBannerWithRouter: React.FC = () => {
+  const navigate = useNavigate();
+  return <HeroBannerContent navigate={navigate} />;
+};
+
+export const HeroBanner: React.FC = () => {
+  const inRouter = useInRouterContext();
+  if (inRouter) {
+    return <HeroBannerWithRouter />;
+  }
+  return <HeroBannerContent navigate={null} />;
 };
