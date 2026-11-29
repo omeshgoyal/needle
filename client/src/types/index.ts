@@ -351,3 +351,32 @@ export interface WorkflowDiscoverResponse {
   runnerUpRecommendations: DiscoveryResult[];
   curatorNote: string;
 }
+
+export interface AlbumWithExplanation extends Album {
+  explanation: string;
+  matchScore?: number;
+  isEmerging?: boolean;
+}
+
+export interface FairDiscoverySection {
+  id: string;
+  title: string;
+  subtitle: string;
+  explanation: string;
+  badge: string;
+  albums: AlbumWithExplanation[];
+}
+
+export interface FairDiscoveryResponse {
+  success: boolean;
+  isPersonalized: boolean;
+  userTopGenre?: string;
+  userTopArtist?: string;
+  sections: {
+    forYou: FairDiscoverySection;
+    becauseYouListenTo: FairDiscoverySection;
+    emergingArtists: FairDiscoverySection;
+    exploreBeyond: FairDiscoverySection;
+    recentlyAdded: FairDiscoverySection;
+  };
+}
