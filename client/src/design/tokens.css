@@ -1,0 +1,145 @@
+/* ==========================================================================
+   NEEDLE DESIGN SYSTEM - CSS VARIABLES & EDITORIAL STYLES
+   Aesthetic: Dark Editorial Vinyl Culture (#111111 canvas, #F28C45 warm orange)
+   ========================================================================== */
+
+:root {
+  /* Surfaces */
+  --needle-bg: #111111;
+  --needle-surface: #1C1C1C;
+  --needle-surface-hover: #252525;
+  --needle-surface-active: #2C2C2C;
+  --needle-card: #181818;
+  --needle-card-hover: #1F1F1F;
+  --needle-modal: #1A1A1A;
+  --needle-overlay: rgba(10, 10, 10, 0.85);
+
+  /* Borders */
+  --needle-border: #2C2C2C;
+  --needle-border-light: #3A3A3A;
+  --needle-border-subtle: #222222;
+
+  /* Accent (Warm Vinyl Ember) */
+  --needle-accent: #F28C45;
+  --needle-accent-hover: #E07B34;
+  --needle-accent-light: #FF9E5C;
+  --needle-accent-muted: rgba(242, 140, 69, 0.15);
+  --needle-accent-glow: rgba(242, 140, 69, 0.35);
+
+  /* Typography */
+  --needle-text-primary: #F5F1EA;
+  --needle-text-secondary: #D0CBC3;
+  --needle-text-muted: #A5A5A5;
+  --needle-text-subtle: #6B6B6B;
+  --needle-text-inverse: #111111;
+
+  /* Status */
+  --needle-success: #38A169;
+  --needle-warning: #D97706;
+  --needle-error: #E53E3E;
+  --needle-info: #3182CE;
+
+  /* Layout */
+  --needle-header-height: 64px;
+  --needle-player-height: 84px;
+  --needle-max-width: 1360px;
+
+  /* Shadows */
+  --shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.65);
+  --shadow-card-hover: 0 12px 32px -4px rgba(0, 0, 0, 0.8), 0 0 20px -2px rgba(242, 140, 69, 0.15);
+  --shadow-elevated: 0 20px 45px -10px rgba(0, 0, 0, 0.85), 0 0 1px 1px rgba(255, 255, 255, 0.05);
+  --shadow-player: 0 -8px 30px -4px rgba(0, 0, 0, 0.85);
+
+  /* Transitions */
+  --ease-needle: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Vinyl Spin Animation */
+@keyframes spin-record {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-record 16s linear infinite;
+}
+
+.animate-spin-pause {
+  animation-play-state: paused;
+}
+
+/* Subtle vinyl groove texture */
+.vinyl-grooves {
+  background: radial-gradient(
+    circle at center,
+    #181818 0%,
+    #181818 20%,
+    #222222 20.5%,
+    #181818 21%,
+    #181818 40%,
+    #242424 40.5%,
+    #181818 41%,
+    #181818 60%,
+    #262626 60.5%,
+    #181818 61%,
+    #1C1C1C 100%
+  );
+}
+
+/* Audio Waveform Pulse */
+@keyframes wave-bounce {
+  0%, 100% {
+    transform: scaleY(0.2);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.waveform-bar {
+  animation: wave-bounce 1.2s ease-in-out infinite;
+  transform-origin: bottom;
+}
+.waveform-bar:nth-child(2) { animation-delay: 0.15s; }
+.waveform-bar:nth-child(3) { animation-delay: 0.3s; }
+.waveform-bar:nth-child(4) { animation-delay: 0.45s; }
+.waveform-bar:nth-child(5) { animation-delay: 0.6s; }
+
+/* Custom Range Slider */
+input[type="range"].needle-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: #2C2C2C;
+  height: 4px;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+input[type="range"].needle-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #F28C45;
+  cursor: pointer;
+  box-shadow: 0 0 10px rgba(242, 140, 69, 0.5);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+input[type="range"].needle-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.25);
+  background: #FF9E5C;
+}
+
+/* Glass Surface with Subtle Ember Tint */
+.needle-glass {
+  background: rgba(28, 28, 28, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}

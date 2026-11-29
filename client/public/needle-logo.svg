@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 48" width="240" height="48" fill="none">
+  <!-- Brand Icon -->
+  <g transform="translate(0, 0)">
+    <rect width="48" height="48" rx="10" fill="#181818" stroke="#2C2C2C" stroke-width="1.5"/>
+    <circle cx="24" cy="24" r="17" stroke="#222222" stroke-width="1.5" />
+    <circle cx="24" cy="24" r="13" stroke="#2A2A2A" stroke-width="1" stroke-dasharray="2 3"/>
+    <circle cx="24" cy="24" r="9" stroke="#222222" stroke-width="1.5" />
+    <circle cx="24" cy="24" r="4.5" fill="#1C1C1C" stroke="#F28C45" stroke-width="1.5"/>
+    <circle cx="24" cy="24" r="1.5" fill="#F5F1EA"/>
+    <!-- Stylus Arm -->
+    <path d="M37 11 L28 20 L25 22.5" stroke="#F5F1EA" stroke-width="2" stroke-linecap="round"/>
+    <rect x="23" y="21" width="5" height="3" rx="1" transform="rotate(-45 25.5 22.5)" fill="#F28C45"/>
+    <circle cx="22" cy="26" r="2" fill="#F28C45"/>
+    <circle cx="22" cy="26" r="0.8" fill="#FFF2EA"/>
+  </g>
+
+  <!-- Wordmark Text -->
+  <g transform="translate(60, 0)">
+    <text x="0" y="28" font-family="'Newsreader', 'Georgia', serif" font-size="25" font-weight="600" letter-spacing="1.5" fill="#F5F1EA">
+      NEEDLE
+    </text>
+    <!-- Stylus Dot Accent next to E -->
+    <circle cx="114" cy="18" r="3" fill="#F28C45"/>
+    <text x="1" y="41" font-family="'Inter', -apple-system, sans-serif" font-size="8.5" font-weight="600" letter-spacing="3.2" fill="#A5A5A5">
+      INDEPENDENT SOUNDS
+    </text>
+  </g>
+</svg>

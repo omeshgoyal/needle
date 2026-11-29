@@ -1,0 +1,52 @@
+# ==============================================================================
+# Needle - Bandcamp Clone Editorial Music Platform
+# Render Blueprint Specification (render.yaml)
+# https://render.com/docs/blueprint-spec
+# ==============================================================================
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. Needle Fullstack Web Application (Node.js API + Static SPA Frontend)
+  # ----------------------------------------------------------------------------
+  - type: web
+    name: needle-web
+    runtime: node
+    plan: free # Can also be 'starter' ($7/mo) for persistent zero-cold-start
+    region: oregon
+    buildCommand: npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: ELEVENLABS_API_KEY
+        sync: false
+        # Optional: paste your ElevenLabs API key in the Render Dashboard for voice narration
+      - key: ELEVENLABS_VOICE_ID
+        value: 21m00Tcm4TlvDq8ikWAM # 'Rachel' voice
+      - key: WORKFLOW_EXECUTION_MODE
+        value: local # 'local' (in-process discovery pipeline) or 'worker' (external task server)
+
+  # ----------------------------------------------------------------------------
+  # 2. Needle Render Workflows Background Worker
+  # Durable execution engine for long-running batch curation & async jobs
+  # ----------------------------------------------------------------------------
+  - type: worker
+    name: needle-workflow-worker
+    runtime: node
+    plan: starter # Render workers require Starter tier ($7/mo); fully covered by $50 credit
+    region: oregon
+    buildCommand: npm --prefix workflow install && npm --prefix workflow run build
+    startCommand: npm --prefix workflow run worker
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: RENDER_API_KEY
+        sync: false
+        # Render API key for Workflows orchestration
+      - key: DEBUG_WORKER
+        value: "true"

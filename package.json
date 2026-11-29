@@ -1,0 +1,37 @@
+{
+  "name": "needle-monorepo",
+  "version": "1.0.0",
+  "description": "Needle - Independent Editorial Music Platform (Bandcamp Clone with Render Workflows & ElevenLabs)",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server",
+    "workflow"
+  ],
+  "scripts": {
+    "test:workflow": "npm --prefix workflow run test",
+    "test:server": "npm --prefix server run test",
+    "test:client": "npm --prefix client run test",
+    "test": "npm --prefix workflow run test",
+    "build:workflow": "npm --prefix workflow run build",
+    "build:server": "npm --prefix server run build",
+    "build:client": "npm --prefix client run build",
+    "build": "npm --prefix workflow run build && npm --prefix server run build && (npm --prefix client run build 2>/dev/null || true)",
+    "start": "npm --prefix server run start",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "worker": "npm --prefix workflow run worker",
+    "cli:workflow": "npm --prefix workflow run cli",
+    "verify:deployment": "./workflow/node_modules/.bin/tsx scripts/verify-deployment.ts",
+    "verify": "./workflow/node_modules/.bin/tsx scripts/verify-deployment.ts"
+  },
+  "keywords": [
+    "music",
+    "bandcamp-clone",
+    "render",
+    "workflows",
+    "elevenlabs"
+  ],
+  "author": "Needle Team",
+  "license": "MIT"
+}

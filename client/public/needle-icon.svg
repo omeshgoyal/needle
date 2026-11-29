@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none">
+  <!-- Background Disc / Tile -->
+  <rect width="48" height="48" rx="10" fill="#111111"/>
+  <rect x="1" y="1" width="46" height="46" rx="9" stroke="#2C2C2C" stroke-width="1.5"/>
+
+  <!-- Vinyl Grooves (subtle dark arcs) -->
+  <circle cx="24" cy="24" r="18" stroke="#1F1F1F" stroke-width="1.5" />
+  <circle cx="24" cy="24" r="14" stroke="#262626" stroke-width="1" stroke-dasharray="3 3"/>
+  <circle cx="24" cy="24" r="10" stroke="#1F1F1F" stroke-width="1.5" />
+  <circle cx="24" cy="24" r="4.5" fill="#1C1C1C" stroke="#F28C45" stroke-width="1.5"/>
+  <circle cx="24" cy="24" r="1.5" fill="#F5F1EA"/>
+
+  <!-- Stylus Arm & Needle -->
+  <path d="M38 10 L28 20 L25 22.5" stroke="#F5F1EA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Cartridge Head -->
+  <rect x="23" y="21" width="5" height="3" rx="1" transform="rotate(-45 25.5 22.5)" fill="#F28C45"/>
+  <!-- Stylus Tip Glow (The Needle Point) -->
+  <circle cx="22" cy="26" r="2.2" fill="#F28C45"/>
+  <circle cx="22" cy="26" r="1" fill="#FFF2EA"/>
+</svg>
