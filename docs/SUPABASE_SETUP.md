@@ -18,11 +18,12 @@ This guide walks through creating and configuring a Supabase project for **Needl
 
 ## 2. Run Database & Storage Migrations
 
-Execute the three migration files **in order**:
+Execute the four migration files **in order**:
 
 1. `supabase/migrations/001_initial_schema.sql` — Creates all 18 tables (`profiles`, `artists`, `genres`, `albums`, `album_genres`, `tracks`, `follows`, `wishlist`, `likes`, `carts`, `cart_items`, `orders`, `order_items`, `user_collections`, `collection_items`, `comments`, `listening_history`, `announcements`), indexes, `updated_at` triggers, and the `handle_new_user()` signup trigger on `auth.users`.
-2. `supabase/migrations/002_rls_policies.sql` — Enables RLS on all 18 tables and applies public-read / strict owner-scoped write policies.
+2. `supabase/migrations/002_rls_policies.sql` — Grants `anon` / `authenticated` / `service_role` table permissions, enables RLS on all 18 tables, and applies public-read / strict owner-scoped write policies.
 3. `supabase/migrations/003_storage_buckets.sql` — Creates `avatars`, `artist-images`, `album-artwork` (5 MB image limit), and `audio-previews` (25 MB audio limit) storage buckets with public read and owner-scoped (`<auth.uid()>/<filename>`) write policies.
+4. `supabase/migrations/004_table_grants.sql` — Idempotent `GRANT` and profile-visibility fix (run this if upgrading an existing database that previously ran `001`–`003` and sees `permission denied for table ...`).
 
 ### Option A: Supabase Dashboard SQL Editor
 
@@ -30,6 +31,7 @@ Execute the three migration files **in order**:
 2. Copy the contents of `supabase/migrations/001_initial_schema.sql` and click **Run**.
 3. Repeat for `supabase/migrations/002_rls_policies.sql`.
 4. Repeat for `supabase/migrations/003_storage_buckets.sql`.
+5. Repeat for `supabase/migrations/004_table_grants.sql`.
 
 ### Option B: Supabase CLI
 
@@ -45,6 +47,7 @@ Or directly via `psql`:
 psql "$DATABASE_URL" -f supabase/migrations/001_initial_schema.sql
 psql "$DATABASE_URL" -f supabase/migrations/002_rls_policies.sql
 psql "$DATABASE_URL" -f supabase/migrations/003_storage_buckets.sql
+psql "$DATABASE_URL" -f supabase/migrations/004_table_grants.sql
 ```
 
 ---

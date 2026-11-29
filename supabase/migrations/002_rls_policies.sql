@@ -1,7 +1,52 @@
 -- ============================================================================
 -- Needle: Independent Music & Editorial Platform
--- Migration 002: Row Level Security (RLS) Policies for all 18 tables
+-- Migration 002: Row Level Security (RLS) Policies & Grants for all 18 tables
 -- ============================================================================
+
+-- Grant base SQL privileges so PostgREST can evaluate RLS policies for anon / authenticated / service_role
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO service_role;
+GRANT ALL PRIVILEGES ON ALL ROUTINES IN SCHEMA public TO service_role;
+
+GRANT SELECT ON
+  public.profiles,
+  public.artists,
+  public.genres,
+  public.albums,
+  public.album_genres,
+  public.tracks,
+  public.follows,
+  public.likes,
+  public.user_collections,
+  public.collection_items,
+  public.comments,
+  public.announcements
+TO anon;
+
+GRANT SELECT ON public.genres TO authenticated;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+  public.profiles,
+  public.artists,
+  public.albums,
+  public.album_genres,
+  public.tracks,
+  public.follows,
+  public.wishlist,
+  public.likes,
+  public.carts,
+  public.cart_items,
+  public.orders,
+  public.order_items,
+  public.user_collections,
+  public.collection_items,
+  public.comments,
+  public.listening_history,
+  public.announcements
+TO authenticated;
+
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
 
 -- Enable RLS on all 18 tables
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
@@ -27,9 +72,10 @@ ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
 -- 1. profiles
 -- ----------------------------------------------------------------------------
 DROP POLICY IF EXISTS "profiles_select_public_or_own" ON public.profiles;
-CREATE POLICY "profiles_select_public_or_own"
+DROP POLICY IF EXISTS "profiles_select_public" ON public.profiles;
+CREATE POLICY "profiles_select_public"
   ON public.profiles FOR SELECT
-  USING (public_collection = true OR auth.uid() = id);
+  USING (true);
 
 DROP POLICY IF EXISTS "profiles_insert_own" ON public.profiles;
 CREATE POLICY "profiles_insert_own"

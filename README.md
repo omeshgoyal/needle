@@ -92,7 +92,7 @@ cp client/.env.example client/.env
 - **Client (`client/.env`)**: Public variables only — `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Never place `SUPABASE_SERVICE_ROLE_KEY` or `ELEVENLABS_API_KEY` in `client/.env`.
 
 ### 3. Apply Supabase Migrations & Seed Data
-Follow [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) to run `001_initial_schema.sql`, `002_rls_policies.sql`, and `003_storage_buckets.sql`, then seed the 8 genres, 18 artists, 34 albums, and 125 tracks:
+Follow [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) to run `001_initial_schema.sql`, `002_rls_policies.sql`, `003_storage_buckets.sql`, and `004_table_grants.sql`, then seed the 8 genres, 18 artists, 34 albums, and 125 tracks:
 
 ```bash
 # Option A: Run supabase/seed.sql in Supabase SQL Editor or psql

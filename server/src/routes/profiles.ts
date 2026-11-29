@@ -209,7 +209,7 @@ export async function getOrCreateProfileForUser(user: AuthenticatedUser): Promis
     username: candidateUsername,
     display_name: displayName,
     is_artist: false,
-    public_collection: true,
+    public_collection: false,
   };
 
   let { data: created, error: insertError } = await supabase
