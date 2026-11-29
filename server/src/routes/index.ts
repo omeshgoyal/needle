@@ -25,6 +25,21 @@ import engagementRouter from './engagement';
 
 const router = Router();
 
+router.get('/', (_req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'needle-api',
+    version: '1.0.0',
+    endpoints: {
+      health: '/api/health',
+      albums: '/api/albums',
+      artists: '/api/artists',
+      wishlist: '/api/wishlist',
+      collection: '/api/collection'
+    }
+  });
+});
+
 router.use('/health', healthRouter);
 router.use('/auth', authRouter);
 router.use('/profiles', profilesRouter);
