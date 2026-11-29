@@ -382,7 +382,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.profile || !json.artist) {
-      throw new Error(json.error || 'Failed to activate artist profile.');
+      throw new Error(json.error || json.message || 'Failed to activate artist profile.');
     }
 
     setProfile(json.profile);
