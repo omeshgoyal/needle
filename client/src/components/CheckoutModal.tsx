@@ -11,6 +11,8 @@ import {
   ShieldCheck,
   ArrowRight,
   AlertCircle,
+  Truck,
+  MapPin,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { usePlayer } from '../context/PlayerContext';
@@ -42,6 +44,14 @@ const CheckoutModalContent: React.FC<CheckoutModalContentProps> = ({ navigate })
   const [purchaseSuccess, setPurchaseSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Physical shipping address state
+  const [shippingName, setShippingName] = useState(profile?.displayName || 'Independent Listener');
+  const [shippingAddress, setShippingAddress] = useState('142 Analog Way, Apt 3B');
+  const [shippingCity, setShippingCity] = useState('Brooklyn');
+  const [shippingState, setShippingState] = useState('NY');
+  const [shippingZip, setShippingZip] = useState('11201');
+  const [shippingCountry, setShippingCountry] = useState('United States');
+
   // Sync format and buyer email with initial props when opened
   React.useEffect(() => {
     setSelectedFormat(checkoutFormat);
@@ -52,6 +62,9 @@ const CheckoutModalContent: React.FC<CheckoutModalContentProps> = ({ navigate })
 
   if (!checkoutModalOpen || !checkoutAlbum) return null;
 
+  const isPhysical = selectedFormat === 'vinyl' || selectedFormat === 'cassette';
+  const shippingFee = isPhysical ? 5.0 : 0.0;
+
   const basePrice =
     selectedFormat === 'vinyl'
       ? checkoutAlbum.vinylPrice || 26.0
@@ -59,7 +72,7 @@ const CheckoutModalContent: React.FC<CheckoutModalContentProps> = ({ navigate })
       ? checkoutAlbum.cassettePrice || 14.0
       : checkoutAlbum.price;
 
-  const totalPrice = Number((basePrice + tip).toFixed(2));
+  const totalPrice = Number((basePrice + tip + shippingFee).toFixed(2));
 
   const handleConfirmPurchase = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -152,6 +165,12 @@ const CheckoutModalContent: React.FC<CheckoutModalContentProps> = ({ navigate })
                 <span>Base Price:</span>
                 <span className="text-[#F5F1EA]">${basePrice.toFixed(2)}</span>
               </div>
+              {isPhysical && (
+                <div className="flex justify-between text-[#A5A5A5]">
+                  <span>Physical Shipping:</span>
+                  <span className="text-[#F5F1EA]">+${shippingFee.toFixed(2)}</span>
+                </div>
+              )}
               {tip > 0 && (
                 <div className="flex justify-between text-[#A5A5A5]">
                   <span>Direct Artist Tip:</span>
@@ -162,6 +181,18 @@ const CheckoutModalContent: React.FC<CheckoutModalContentProps> = ({ navigate })
                 <span>Total Demo Paid:</span>
                 <span className="text-emerald-400">${totalPrice.toFixed(2)}</span>
               </div>
+
+              {isPhysical && (
+                <div className="pt-2 border-t border-[#262626] text-[11px] text-[#A5A5A5] space-y-1">
+                  <div className="flex items-center gap-1.5 text-[#D0CBC3]">
+                    <Truck className="w-3.5 h-3.5 text-[#F28C45]" />
+                    <span>Shipping Destination:</span>
+                  </div>
+                  <p className="text-[#F5F1EA] pl-5">
+                    {shippingName} &bull; {shippingAddress}, {shippingCity}, {shippingState} {shippingZip}
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
@@ -303,6 +334,64 @@ const CheckoutModalContent: React.FC<CheckoutModalContentProps> = ({ navigate })
                 100% of fan contributions go straight to {checkoutAlbum.artistName}.
               </p>
             </div>
+
+            {/* Physical Shipping Address (when vinyl or cassette selected) */}
+            {isPhysical && (
+              <div className="space-y-3 p-3.5 rounded-xl bg-[#151515] border border-[#262626]">
+                <div className="flex items-center justify-between text-xs font-mono text-[#D0CBC3]">
+                  <span className="flex items-center gap-1.5 uppercase tracking-wider text-[#A5A5A5]">
+                    <Truck className="w-3.5 h-3.5 text-[#F28C45]" />
+                    <span>Physical Delivery Address</span>
+                  </span>
+                  <span className="text-emerald-400 font-semibold">+$5.00 Shipping</span>
+                </div>
+
+                <div className="space-y-2 text-xs">
+                  <input
+                    type="text"
+                    required
+                    value={shippingName}
+                    onChange={(e) => setShippingName(e.target.value)}
+                    placeholder="Recipient Full Name"
+                    className="w-full bg-[#111111] border border-[#2C2C2C] focus:border-[#F28C45] rounded-lg px-3 py-1.5 text-xs text-[#F5F1EA] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={shippingAddress}
+                    onChange={(e) => setShippingAddress(e.target.value)}
+                    placeholder="Street Address"
+                    className="w-full bg-[#111111] border border-[#2C2C2C] focus:border-[#F28C45] rounded-lg px-3 py-1.5 text-xs text-[#F5F1EA] focus:outline-none"
+                  />
+                  <div className="grid grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={shippingCity}
+                      onChange={(e) => setShippingCity(e.target.value)}
+                      placeholder="City"
+                      className="w-full bg-[#111111] border border-[#2C2C2C] focus:border-[#F28C45] rounded-lg px-2.5 py-1.5 text-xs text-[#F5F1EA] focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={shippingState}
+                      onChange={(e) => setShippingState(e.target.value)}
+                      placeholder="State / Prov"
+                      className="w-full bg-[#111111] border border-[#2C2C2C] focus:border-[#F28C45] rounded-lg px-2.5 py-1.5 text-xs text-[#F5F1EA] focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={shippingZip}
+                      onChange={(e) => setShippingZip(e.target.value)}
+                      placeholder="ZIP / Postal"
+                      className="w-full bg-[#111111] border border-[#2C2C2C] focus:border-[#F28C45] rounded-lg px-2.5 py-1.5 text-xs text-[#F5F1EA] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Buyer Contact */}
             <div className="space-y-2">
