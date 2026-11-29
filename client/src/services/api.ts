@@ -140,8 +140,17 @@ export const api = {
 
       const res = await fetch(`${API_BASE}/albums?${query.toString()}`);
       if (res.ok) {
-        const data = await res.json();
-        return data.albums || data;
+        const json = await res.json();
+        const list = Array.isArray(json)
+          ? json
+          : Array.isArray(json.data)
+          ? json.data
+          : Array.isArray(json.albums)
+          ? json.albums
+          : null;
+        if (list && list.length > 0) {
+          return list;
+        }
       }
     } catch {
       // Fallback to local
@@ -174,8 +183,8 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE}/albums/${id}`);
       if (res.ok) {
-        const data = await res.json();
-        return data.album || data;
+        const json = await res.json();
+        return json.data || json.album || json;
       }
     } catch {
       // Fallback
@@ -188,8 +197,8 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE}/artists/${id}`);
       if (res.ok) {
-        const data = await res.json();
-        return data.artist || data;
+        const json = await res.json();
+        return json.data || json.artist || json;
       }
     } catch {
       // Fallback
@@ -202,12 +211,17 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE}/wishlist`);
       if (res.ok) {
-        const data = await res.json();
-        const ids = Array.isArray(data)
-          ? data.map(item => (typeof item === 'string' ? item : item.albumId))
-          : (data.wishlist || []).map((item: { albumId?: string } | string) =>
-              typeof item === 'string' ? item : item.albumId
-            );
+        const json = await res.json();
+        const raw = Array.isArray(json)
+          ? json
+          : Array.isArray(json.data)
+          ? json.data
+          : Array.isArray(json.wishlist)
+          ? json.wishlist
+          : [];
+        const ids = raw.map((item: any) =>
+          typeof item === 'string' ? item : item.albumId || item.id
+        );
         saveStoredWishlist(ids);
         return ids;
       }
@@ -241,8 +255,14 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE}/collection`);
       if (res.ok) {
-        const data = await res.json();
-        const items = data.collection || data;
+        const json = await res.json();
+        const items = Array.isArray(json)
+          ? json
+          : Array.isArray(json.data)
+          ? json.data
+          : Array.isArray(json.collection)
+          ? json.collection
+          : [];
         saveStoredCollection(items);
         return items;
       }
@@ -298,8 +318,19 @@ export const api = {
         body: JSON.stringify(request),
       });
       if (res.ok) {
-        const data = await res.json();
-        return data.recommendations || data.results || (Array.isArray(data) ? data : [data]);
+        const json = await res.json();
+        const list = Array.isArray(json)
+          ? json
+          : Array.isArray(json.data)
+          ? json.data
+          : Array.isArray(json.recommendations)
+          ? json.recommendations
+          : Array.isArray(json.results)
+          ? json.results
+          : null;
+        if (list) {
+          return list;
+        }
       }
     } catch {
       // Fallback to local

@@ -96,7 +96,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         mood: selectedMood || undefined,
         search: searchQuery || undefined,
       });
-      setAlbums(fetched);
+      if (Array.isArray(fetched) && fetched.length > 0) {
+        setAlbums(fetched);
+      }
     } catch {
       // Keep existing
     } finally {
@@ -107,12 +109,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Initial load
   useEffect(() => {
     const init = async () => {
-      const [wList, cList] = await Promise.all([
-        api.getWishlist(),
-        api.getCollection(),
-      ]);
-      setWishlist(wList);
-      setCollection(cList);
+      try {
+        const [wList, cList] = await Promise.all([
+          api.getWishlist(),
+          api.getCollection(),
+        ]);
+        if (Array.isArray(wList)) setWishlist(wList);
+        if (Array.isArray(cList)) setCollection(cList);
+      } catch (err) {
+        console.warn('Initial wishlist/collection load warning:', err);
+      }
       reloadAlbums();
     };
     init();
@@ -124,12 +130,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [selectedGenre, selectedMood, searchQuery]);
 
   const toggleWishlist = async (albumId: string) => {
-    const album = albums.find(a => a.id === albumId);
-    const wasWishlisted = wishlist.includes(albumId);
+    const album = Array.isArray(albums) ? albums.find(a => a.id === albumId) : undefined;
+    const wasWishlisted = Array.isArray(wishlist) && wishlist.includes(albumId);
     
     // Optimistic update
     setWishlist(prev =>
-      wasWishlisted ? prev.filter(id => id !== albumId) : [...prev, albumId]
+      Array.isArray(prev)
+        ? wasWishlisted
+          ? prev.filter(id => id !== albumId)
+          : [...prev, albumId]
+        : [albumId]
     );
 
     showToast(
@@ -142,9 +152,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     await api.toggleWishlist(albumId);
   };
 
-  const isWishlisted = (albumId: string) => wishlist.includes(albumId);
+  const isWishlisted = (albumId: string) => Array.isArray(wishlist) && wishlist.includes(albumId);
 
-  const isPurchased = (albumId: string) => collection.some(c => c.albumId === albumId);
+  const isPurchased = (albumId: string) =>
+    Array.isArray(collection) && collection.some(c => c && c.albumId === albumId);
 
   const openAlbumDetail = (album: Album) => {
     setSelectedAlbum(album);

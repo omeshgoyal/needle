@@ -64,6 +64,7 @@ router.post('/', (req: Request, res: Response) => {
       count: recommendations.length,
       primaryRecommendation: primary,
       alternates,
+      recommendations,
       data: recommendations
     });
   } catch (err: any) {

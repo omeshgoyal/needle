@@ -96,13 +96,61 @@ const MainContent: React.FC = () => {
   );
 };
 
+class ErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; error: Error | null }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    console.error('Needle ErrorBoundary caught an error:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-[#111111] text-[#F5F1EA] flex items-center justify-center p-6 font-sans">
+          <div className="max-w-md w-full bg-[#1C1C1C] border border-[#333333] rounded-2xl p-8 text-center space-y-4 shadow-2xl">
+            <div className="w-12 h-12 rounded-full bg-[#2A1D15] text-[#F28C45] flex items-center justify-center mx-auto text-xl font-bold">
+              !
+            </div>
+            <h2 className="font-serif text-2xl text-[#F5F1EA]">Needle Experience Recovery</h2>
+            <p className="text-xs text-[#A5A5A5] leading-relaxed">
+              {this.state.error?.message || 'A temporary visual render issue occurred.'}
+            </p>
+            <button
+              onClick={() => {
+                this.setState({ hasError: false, error: null });
+                window.location.reload();
+              }}
+              className="px-6 py-2.5 rounded-full bg-[#F28C45] text-black font-semibold text-xs hover:bg-[#ff9d5c] transition-colors shadow-md"
+            >
+              Refresh Needle
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export const App: React.FC = () => {
   return (
-    <StoreProvider>
-      <PlayerProvider>
-        <MainContent />
-      </PlayerProvider>
-    </StoreProvider>
+    <ErrorBoundary>
+      <StoreProvider>
+        <PlayerProvider>
+          <MainContent />
+        </PlayerProvider>
+      </StoreProvider>
+    </ErrorBoundary>
   );
 };
 

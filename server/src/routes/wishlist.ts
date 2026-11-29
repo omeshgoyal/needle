@@ -10,6 +10,7 @@ router.get('/', (_req: Request, res: Response) => {
     res.json({
       success: true,
       count: items.length,
+      wishlist: items,
       data: items
     });
   } catch (err: any) {

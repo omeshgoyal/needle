@@ -16,6 +16,7 @@ router.get('/', (req: Request, res: Response) => {
     res.json({
       success: true,
       count: albums.length,
+      albums,
       data: albums
     });
   } catch (err: any) {
