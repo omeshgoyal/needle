@@ -17,12 +17,13 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react';
-import { Album, Artist, Genre, GenreInfo, Mood } from '../types';
+import { Album, Artist, FairDiscoveryResponse, Genre, GenreInfo, Mood } from '../types';
 import { SortOption, useStore } from '../context/StoreContext';
 import { usePlayer } from '../context/PlayerContext';
 import { useAuth } from '../context/AuthContext';
 import { SearchBar } from '../components/SearchBar';
 import { INITIAL_ALBUMS, INITIAL_ARTISTS, INITIAL_GENRES } from '../services/mockData';
+import { api } from '../services/api';
 
 const GENRE_FILTERS: Array<Genre | 'All'> = [
   'All',
@@ -97,6 +98,26 @@ export const DiscoverPage: React.FC = () => {
   const [recentlyViewed, setRecentlyViewed] = useState<Album[]>(() => readLocalRecentlyViewed());
   const [genres, setGenres] = useState<GenreWithCount[]>(INITIAL_GENRES);
   const [artists, setArtists] = useState<Artist[]>(INITIAL_ARTISTS);
+  const [fairDiscovery, setFairDiscovery] = useState<FairDiscoveryResponse | null>(null);
+  const [loadingFairDiscovery, setLoadingFairDiscovery] = useState<boolean>(true);
+
+  // Load Needle Fair Discovery recommendations
+  const loadFairDiscovery = useCallback(async () => {
+    try {
+      const res = await api.getFairDiscovery(accessToken || undefined);
+      if (res) {
+        setFairDiscovery(res);
+      }
+    } catch {
+      // Non-blocking
+    } finally {
+      setLoadingFairDiscovery(false);
+    }
+  }, [accessToken]);
+
+  useEffect(() => {
+    loadFairDiscovery();
+  }, [loadFairDiscovery]);
 
   // Browse / filter paginated catalogue
   const [catalogueAlbums, setCatalogueAlbums] = useState<Album[]>([]);
@@ -117,6 +138,7 @@ export const DiscoverPage: React.FC = () => {
   useEffect(() => {
     const refreshRecent = () => {
       setRecentlyViewed(readLocalRecentlyViewed());
+      loadFairDiscovery();
     };
     window.addEventListener('needle:history-updated', refreshRecent);
     window.addEventListener('storage', refreshRecent);
@@ -124,7 +146,7 @@ export const DiscoverPage: React.FC = () => {
       window.removeEventListener('needle:history-updated', refreshRecent);
       window.removeEventListener('storage', refreshRecent);
     };
-  }, []);
+  }, [loadFairDiscovery]);
 
   // Load authenticated history into recently viewed if available
   useEffect(() => {
@@ -423,10 +445,15 @@ export const DiscoverPage: React.FC = () => {
 
         <div className="p-4 flex flex-col flex-1 justify-between gap-3">
           <div>
-            <div className="flex items-center gap-1.5 mb-1">
+            <div className="flex items-center gap-1.5 mb-1 flex-wrap">
               <span className="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#242424] text-[#A5A5A5]">
                 {album.genre}
               </span>
+              {(album as any).isEmerging && (
+                <span className="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/40">
+                  Emerging Artist
+                </span>
+              )}
               {album.moods[0] && (
                 <span className="text-[10px] font-mono text-[#F28C45]/80">
                   • {album.moods[0]}
@@ -444,6 +471,13 @@ export const DiscoverPage: React.FC = () => {
             >
               {album.artistName}
             </Link>
+
+            {(album as any).explanation && (
+              <p className="text-[11px] font-mono text-[#A5A5A5] mt-1.5 line-clamp-1 flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#F28C45] shrink-0" />
+                <span className="truncate">{(album as any).explanation}</span>
+              </p>
+            )}
           </div>
 
           <div className="pt-2 border-t border-[#242424] flex items-center justify-between text-xs text-[#6B6B6B]">
@@ -737,78 +771,88 @@ export const DiscoverPage: React.FC = () => {
             </section>
           )}
 
-          {/* New Releases */}
-          {newReleases.length > 0 && (
-            <section className="space-y-4">
-              <div className="flex items-baseline justify-between border-b border-[#242424] pb-2">
-                <div>
-                  <h2 className="font-serif text-2xl font-bold text-[#F5F1EA]">
-                    New Releases
-                  </h2>
-                  <p className="text-xs text-[#A5A5A5] mt-0.5">
-                    Fresh pressings and direct digital drops from independent labels
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSortBy('newest')}
-                  className="text-xs font-mono text-[#F28C45] hover:underline"
-                >
-                  View all newest →
-                </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {newReleases.map(renderAlbumCard)}
-              </div>
-            </section>
-          )}
-
-          {/* Popular Releases */}
-          {popularReleases.length > 0 && (
-            <section className="space-y-4">
-              <div className="flex items-baseline justify-between border-b border-[#242424] pb-2">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-[#F28C45]" />
-                  <div>
-                    <h2 className="font-serif text-2xl font-bold text-[#F5F1EA]">
-                      Popular Releases
+          {/* Needle Fair Discovery (The Beat Point: 5 Algorithmic Sections) */}
+          {fairDiscovery ? (
+            <div className="space-y-10">
+              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#181818] via-[#141414] to-[#181818] border border-[#262626] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider bg-[#F28C45]/15 text-[#F28C45] border border-[#F28C45]/30">
+                      Beat Point
+                    </span>
+                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#F5F1EA]">
+                      Needle Fair Discovery
                     </h2>
-                    <p className="text-xs text-[#A5A5A5] mt-0.5">
-                      Most spun records across Needle listeners this week
-                    </p>
                   </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSortBy('popular')}
-                  className="text-xs font-mono text-[#F28C45] hover:underline"
-                >
-                  View all popular →
-                </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {popularReleases.map(renderAlbumCard)}
-              </div>
-            </section>
-          )}
-
-          {/* Recommended For You / Recently Added */}
-          {recommendedReleases.length > 0 && (
-            <section className="space-y-4">
-              <div className="flex items-baseline justify-between border-b border-[#242424] pb-2">
-                <div>
-                  <h2 className="font-serif text-2xl font-bold text-[#F5F1EA]">
-                    {accessToken ? 'Recommended For You' : 'Staff Curated & Recently Added'}
-                  </h2>
-                  <p className="text-xs text-[#A5A5A5] mt-0.5">
-                    Hand-picked independent albums tailored to warm analog listening
+                  <p className="text-xs text-[#A5A5A5]">
+                    {fairDiscovery.isPersonalized
+                      ? `Algorithmic recommendations balancing your listening activity with independent emerging artist exposure.`
+                      : `Transparent algorithmic curation elevating independent artists and essential catalog releases.`}
                   </p>
                 </div>
+                {fairDiscovery.isPersonalized && (
+                  <div className="flex items-center gap-2 text-xs font-mono text-[#F28C45] bg-[#1E1E1E] px-3 py-1.5 rounded-full border border-[#303030] shrink-0 self-start sm:self-auto">
+                    <span className="w-2 h-2 rounded-full bg-[#F28C45] animate-pulse" />
+                    <span>Personalized Affinity Mix</span>
+                  </div>
+                )}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {recommendedReleases.map(renderAlbumCard)}
-              </div>
-            </section>
+
+              {[
+                fairDiscovery.sections.forYou,
+                fairDiscovery.sections.becauseYouListenTo,
+                fairDiscovery.sections.emergingArtists,
+                fairDiscovery.sections.exploreBeyond,
+                fairDiscovery.sections.recentlyAdded,
+              ]
+                .filter(Boolean)
+                .map((sec) => (
+                  <section key={sec.id} className="space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-baseline justify-between border-b border-[#242424] pb-2 gap-1">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h2 className="font-serif text-2xl font-bold text-[#F5F1EA]">
+                            {sec.title}
+                          </h2>
+                          <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-[#242424] text-[#A5A5A5] border border-[#303030]">
+                            {sec.badge}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#A5A5A5] mt-0.5">
+                          {sec.subtitle}
+                        </p>
+                      </div>
+                      <span className="text-xs font-mono text-[#6B6B6B] shrink-0">
+                        {sec.explanation}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                      {sec.albums.map(renderAlbumCard)}
+                    </div>
+                  </section>
+                ))}
+            </div>
+          ) : (
+            <>
+              {/* Fallback while loading */}
+              {newReleases.length > 0 && (
+                <section className="space-y-4">
+                  <div className="flex items-baseline justify-between border-b border-[#242424] pb-2">
+                    <div>
+                      <h2 className="font-serif text-2xl font-bold text-[#F5F1EA]">
+                        New Releases
+                      </h2>
+                      <p className="text-xs text-[#A5A5A5] mt-0.5">
+                        Fresh pressings and direct digital drops from independent labels
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    {newReleases.map(renderAlbumCard)}
+                  </div>
+                </section>
+              )}
+            </>
           )}
 
           {/* Genre Browse Cards */}
