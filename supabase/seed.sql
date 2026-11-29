@@ -307,4 +307,144 @@ ON CONFLICT (id) DO UPDATE SET
   audio_url = EXCLUDED.audio_url,
   preview_url = EXCLUDED.preview_url;
 
+-- 6. Sample Products (Merch, Vinyl, CD & Bundles for sample artists)
+INSERT INTO public.products (
+  id, artist_id, album_id, slug, title, description, product_type, price, allow_pwyw,
+  image_url, visibility, is_physical, requires_shipping, shipping_price_usd,
+  is_limited_edition, edition_size, tags
+)
+VALUES
+  (
+    '50000000-0000-4000-8000-000000000001',
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    'sora-resonance-180g-vinyl',
+    'Resonance in Grey — 180g Translucent Grey Vinyl',
+    'Heavyweight 180g gatefold pressing mastered from the original Tokyo 1/4-inch reels. Includes instant lossless digital download.',
+    'vinyl',
+    28.00,
+    false,
+    'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80',
+    'public',
+    true,
+    true,
+    6.50,
+    true,
+    300,
+    ARRAY['vinyl', '180g', 'limited-edition']::text[]
+  ),
+  (
+    '50000000-0000-4000-8000-000000000002',
+    '10000000-0000-4000-8000-000000000001',
+    NULL,
+    'sora-shibuya-tape-tee',
+    'Sora & The Drift — Shibuya Tape Archive Heavyweight Tee',
+    'Screen-printed 240gsm organic cotton t-shirt featuring reel-to-reel schematic artwork on the back.',
+    'merch',
+    32.00,
+    false,
+    'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=800&q=80',
+    'public',
+    true,
+    true,
+    5.00,
+    false,
+    NULL,
+    ARRAY['apparel', 't-shirt', 'merch']::text[]
+  ),
+  (
+    '50000000-0000-4000-8000-000000000003',
+    '10000000-0000-4000-8000-000000000003',
+    '20000000-0000-4000-8000-000000000003',
+    'midnight-telegraph-glass-houses-bundle',
+    'Glass Houses Collector Bundle (LP + Cassette + Zine)',
+    'Complete physical edition of Glass Houses & Silver Wire including silver splatter LP, chrome cassette, and 24-page lyric zine.',
+    'bundle',
+    42.00,
+    false,
+    'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=800&q=80',
+    'public',
+    true,
+    true,
+    7.50,
+    true,
+    150,
+    ARRAY['bundle', 'vinyl', 'cassette', 'zine']::text[]
+  ),
+  (
+    '50000000-0000-4000-8000-000000000004',
+    '10000000-0000-4000-8000-000000000009',
+    '20000000-0000-4000-8000-000000000009',
+    'nami-beats-midnight-rain-cd',
+    'Midnight Rain & Cassette Tape — Japanese Mini-LP CD',
+    'Cardboard sleeve mini-LP CD edition with obi strip and bonus beat tape instrumental.',
+    'cd',
+    16.00,
+    false,
+    'https://images.unsplash.com/photo-1513836279014-a89f7a76ae86?auto=format&fit=crop&w=800&q=80',
+    'public',
+    true,
+    true,
+    4.50,
+    false,
+    NULL,
+    ARRAY['cd', 'obi-strip', 'kyoto']::text[]
+  )
+ON CONFLICT (id) DO UPDATE SET
+  title = EXCLUDED.title,
+  description = EXCLUDED.description,
+  price = EXCLUDED.price,
+  visibility = EXCLUDED.visibility,
+  image_url = EXCLUDED.image_url;
+
+-- 7. Sample Product Variants (Sizes for Merch Tee)
+INSERT INTO public.product_variants (id, product_id, sku, title, option_values, sort_order)
+VALUES
+  ('51000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000002', 'SORA-TEE-S-BLK', 'Small / Charcoal', '{"size":"S","color":"Charcoal"}'::jsonb, 1),
+  ('51000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000002', 'SORA-TEE-M-BLK', 'Medium / Charcoal', '{"size":"M","color":"Charcoal"}'::jsonb, 2),
+  ('51000000-0000-4000-8000-000000000003', '50000000-0000-4000-8000-000000000002', 'SORA-TEE-L-BLK', 'Large / Charcoal', '{"size":"L","color":"Charcoal"}'::jsonb, 3)
+ON CONFLICT (id) DO UPDATE SET
+  title = EXCLUDED.title,
+  option_values = EXCLUDED.option_values,
+  sort_order = EXCLUDED.sort_order;
+
+-- 8. Sample Inventory
+INSERT INTO public.inventory (id, product_id, variant_id, quantity_available, low_stock_threshold)
+VALUES
+  ('52000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', NULL, 45, 5),
+  ('52000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000002', '51000000-0000-4000-8000-000000000001', 20, 3),
+  ('52000000-0000-4000-8000-000000000003', '50000000-0000-4000-8000-000000000002', '51000000-0000-4000-8000-000000000002', 35, 5),
+  ('52000000-0000-4000-8000-000000000004', '50000000-0000-4000-8000-000000000002', '51000000-0000-4000-8000-000000000003', 30, 5),
+  ('52000000-0000-4000-8000-000000000005', '50000000-0000-4000-8000-000000000003', NULL, 25, 5),
+  ('52000000-0000-4000-8000-000000000006', '50000000-0000-4000-8000-000000000004', NULL, 60, 10)
+ON CONFLICT (id) DO UPDATE SET
+  quantity_available = EXCLUDED.quantity_available;
+
+-- 9. Sample Artist Subscription Tiers
+INSERT INTO public.subscription_tiers (id, artist_id, name, description, price_monthly, perks, sort_order)
+VALUES
+  (
+    '60000000-0000-4000-8000-000000000001',
+    '10000000-0000-4000-8000-000000000001',
+    'Tape Archive Supporter',
+    'Full digital discography access plus monthly unreleased reel-to-reel tape sketches.',
+    5.00,
+    ARRAY['Full back catalogue streaming & lossless download', 'Monthly unreleased tape sketches', '20% off physical vinyl & merch']::text[],
+    1
+  ),
+  (
+    '60000000-0000-4000-8000-000000000002',
+    '10000000-0000-4000-8000-000000000003',
+    'Midnight Telegraph Patron',
+    'Early access to live sessions, demo recordings, and listening party Q&As.',
+    6.00,
+    ARRAY['Backstage rehearsal demos', 'Subscriber-only announcements', 'Priority listening party access']::text[],
+    1
+  )
+ON CONFLICT (id) DO UPDATE SET
+  name = EXCLUDED.name,
+  description = EXCLUDED.description,
+  price_monthly = EXCLUDED.price_monthly,
+  perks = EXCLUDED.perks;
+
 COMMIT;
