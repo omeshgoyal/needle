@@ -13,7 +13,7 @@ const router = Router();
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024; // 25 MB
 
-const ALLOWED_IMAGE_BUCKETS = ['avatars', 'artist-images', 'album-artwork'] as const;
+const ALLOWED_IMAGE_BUCKETS = ['avatars', 'artist-images', 'album-artwork', 'product-images'] as const;
 type ImageBucket = (typeof ALLOWED_IMAGE_BUCKETS)[number];
 
 const ALLOWED_IMAGE_MIMES = new Set([
