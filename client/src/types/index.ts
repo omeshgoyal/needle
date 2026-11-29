@@ -18,6 +18,98 @@ export type Mood =
 
 export type ReleaseFormat = 'digital' | 'vinyl' | 'cassette';
 
+export type ProductType =
+  | 'digital_album'
+  | 'digital_track'
+  | 'vinyl'
+  | 'cd'
+  | 'cassette'
+  | 'merch'
+  | 'bundle';
+
+export type ContentVisibility = 'public' | 'unpublished' | 'draft' | 'private' | 'scheduled';
+
+export type OrderFulfilmentStatus =
+  | 'not_applicable'
+  | 'unfulfilled'
+  | 'partially_fulfilled'
+  | 'fulfilled'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled';
+
+export interface ProductVariant {
+  id: string;
+  productId: string;
+  sku?: string;
+  title: string;
+  optionValues?: Record<string, string>;
+  priceOverride?: number | null;
+  imageUrl?: string;
+  sortOrder?: number;
+  isActive: boolean;
+  quantityAvailable?: number;
+  createdAt?: string;
+}
+
+export interface Product {
+  id: string;
+  artistId: string;
+  artistName?: string;
+  artistSlug?: string;
+  albumId?: string | null;
+  trackId?: string | null;
+  slug: string;
+  title: string;
+  description: string;
+  productType: ProductType;
+  price: number;
+  compareAtPrice?: number | null;
+  allowPwyw: boolean;
+  minPwywPrice?: number | null;
+  currency: string;
+  imageUrl?: string;
+  galleryUrls?: string[];
+  visibility: ContentVisibility;
+  scheduledPublishAt?: string;
+  isPhysical: boolean;
+  requiresShipping: boolean;
+  shippingPriceUsd: number;
+  isPreorder: boolean;
+  preorderReleaseDate?: string;
+  isLimitedEdition: boolean;
+  editionSize?: number | null;
+  quantityAvailable?: number;
+  tags?: string[];
+  metadata?: Record<string, unknown>;
+  variants?: ProductVariant[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface DownloadCode {
+  id: string;
+  artistId: string;
+  albumId: string;
+  code: string;
+  batchName?: string;
+  isRedeemed: boolean;
+  redeemedBy?: string | null;
+  redeemedAt?: string | null;
+  expiresAt?: string | null;
+  createdAt: string;
+}
+
+export interface ShippingAddress {
+  fullName: string;
+  addressLine1: string;
+  addressLine2?: string;
+  city: string;
+  stateProvince: string;
+  postalCode: string;
+  country: string;
+}
+
 export interface GenreInfo {
   id: string;
   name: Genre;
@@ -137,12 +229,15 @@ export interface OrderItem {
   orderId: string;
   albumId: string;
   artistId: string;
+  productId?: string;
+  variantId?: string;
   albumTitle: string;
   artistName: string;
   coverUrl: string;
   format: ReleaseFormat;
   quantity: number;
   unitPrice: number;
+  shippingAmount?: number;
 }
 
 export interface Order {
@@ -156,6 +251,9 @@ export interface Order {
   buyerEmail: string;
   paymentProvider: 'simulated';
   items: OrderItem[];
+  shippingAddress?: ShippingAddress;
+  shippingSnapshot?: Record<string, unknown>;
+  fulfilmentStatus?: OrderFulfilmentStatus;
   createdAt: string;
 }
 
