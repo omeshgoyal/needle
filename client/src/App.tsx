@@ -23,6 +23,12 @@ import { AuthPage } from './pages/AuthPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { PublicProfilePage } from './pages/PublicProfilePage';
 import { ArtistDashboardPage } from './pages/ArtistDashboardPage';
+import { ArtistApplicationPage } from './pages/ArtistApplicationPage';
+import { AdminDashboard } from './pages/AdminDashboard';
+import { PlaylistsPage } from './pages/PlaylistsPage';
+import { NotificationsPage } from './pages/NotificationsPage';
+import { MessagesPage } from './pages/MessagesPage';
+import { FeedPage } from './pages/FeedPage';
 
 const PlayerWithAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { accessToken } = useAuth();
@@ -94,6 +100,12 @@ const MainContent: React.FC = () => {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/u/:username" element={<PublicProfilePage />} />
           <Route path="/dashboard" element={<ArtistDashboardPage />} />
+          <Route path="/apply" element={<ArtistApplicationPage />} />
+          <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/playlists" element={<PlaylistsPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/messages" element={<MessagesPage />} />
+          <Route path="/feed" element={<FeedPage />} />
           <Route path="*" element={<NotFoundView />} />
         </Routes>
       </main>
