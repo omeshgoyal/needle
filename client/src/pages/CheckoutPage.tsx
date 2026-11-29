@@ -9,10 +9,12 @@ import {
   FileAudio,
   Heart,
   Lock,
+  MapPin,
   Radio,
   Receipt,
   ShieldCheck,
   ShoppingBag,
+  Truck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
@@ -46,6 +48,14 @@ export const CheckoutPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<Order | null>(null);
 
+  // Physical shipping address state
+  const [shippingName, setShippingName] = useState(profile?.displayName || 'Independent Listener');
+  const [shippingAddress, setShippingAddress] = useState('142 Analog Way, Apt 3B');
+  const [shippingCity, setShippingCity] = useState('Brooklyn');
+  const [shippingState, setShippingState] = useState('NY');
+  const [shippingZip, setShippingZip] = useState('11201');
+  const [shippingCountry, setShippingCountry] = useState('United States');
+
   useEffect(() => {
     const defaultEmail = user?.email || profile?.email || '';
     if (defaultEmail && !buyerEmail) {
@@ -53,7 +63,9 @@ export const CheckoutPage: React.FC = () => {
     }
   }, [user, profile, buyerEmail]);
 
-  const totalDue = Number((cartSubtotal + tipAmount).toFixed(2));
+  const hasPhysicalItems = cart.some((item) => item.format !== 'digital');
+  const shippingFee = hasPhysicalItems ? 5.0 : 0.0;
+  const totalDue = Number((cartSubtotal + tipAmount + shippingFee).toFixed(2));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -238,6 +250,21 @@ export const CheckoutPage: React.FC = () => {
                     ${completedOrder.totalAmount.toFixed(2)} {completedOrder.currency}
                   </span>
                 </div>
+
+                {completedOrder.items.some((it) => it.format !== 'digital') && (
+                  <div className="border-t border-[#242424] pt-2.5 text-xs font-mono text-[#A5A5A5] space-y-1">
+                    <div className="flex items-center gap-1.5 text-[#D0CBC3]">
+                      <Truck className="w-3.5 h-3.5 text-[#F28C45]" />
+                      <span>Physical Delivery Destination:</span>
+                    </div>
+                    <p className="text-[#F5F1EA] pl-5">
+                      {shippingName} &bull; {shippingAddress}, {shippingCity}, {shippingState} {shippingZip}
+                    </p>
+                    <p className="text-[11px] text-[#6B6B6B] pl-5">
+                      Status: Preparing in artist studio &bull; Carrier tracking will be assigned upon packaging.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -344,6 +371,89 @@ export const CheckoutPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Physical Delivery Address (when cart contains vinyl, cassette, or merch) */}
+              {hasPhysicalItems && (
+                <div className="rounded-2xl bg-[#181818] border border-[#262626] p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Truck className="w-4 h-4 text-[#F28C45]" />
+                      <h2 className="font-serif text-lg font-semibold text-[#F5F1EA]">
+                        Physical Delivery Address
+                      </h2>
+                    </div>
+                    <span className="text-xs font-mono text-emerald-400 font-semibold">
+                      +$5.00 Flat Shipping
+                    </span>
+                  </div>
+
+                  <div className="space-y-3 text-xs font-mono">
+                    <div className="space-y-1">
+                      <label className="text-[10px] uppercase text-[#A5A5A5]">Recipient Full Name</label>
+                      <input
+                        type="text"
+                        required
+                        value={shippingName}
+                        onChange={(e) => setShippingName(e.target.value)}
+                        placeholder="Your Full Name"
+                        className="w-full bg-[#121212] border border-[#2C2C2C] focus:border-[#F28C45] rounded-xl px-3.5 py-2 text-sm text-[#F5F1EA] font-sans"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[10px] uppercase text-[#A5A5A5]">Street Address</label>
+                      <input
+                        type="text"
+                        required
+                        value={shippingAddress}
+                        onChange={(e) => setShippingAddress(e.target.value)}
+                        placeholder="Street Address, Apt / Suite"
+                        className="w-full bg-[#121212] border border-[#2C2C2C] focus:border-[#F28C45] rounded-xl px-3.5 py-2 text-sm text-[#F5F1EA] font-sans"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="space-y-1">
+                        <label className="text-[10px] uppercase text-[#A5A5A5]">City</label>
+                        <input
+                          type="text"
+                          required
+                          value={shippingCity}
+                          onChange={(e) => setShippingCity(e.target.value)}
+                          placeholder="City"
+                          className="w-full bg-[#121212] border border-[#2C2C2C] focus:border-[#F28C45] rounded-xl px-3 py-2 text-xs text-[#F5F1EA]"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[10px] uppercase text-[#A5A5A5]">State / Prov</label>
+                        <input
+                          type="text"
+                          required
+                          value={shippingState}
+                          onChange={(e) => setShippingState(e.target.value)}
+                          placeholder="State"
+                          className="w-full bg-[#121212] border border-[#2C2C2C] focus:border-[#F28C45] rounded-xl px-3 py-2 text-xs text-[#F5F1EA]"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[10px] uppercase text-[#A5A5A5]">Postal Code</label>
+                        <input
+                          type="text"
+                          required
+                          value={shippingZip}
+                          onChange={(e) => setShippingZip(e.target.value)}
+                          placeholder="ZIP"
+                          className="w-full bg-[#121212] border border-[#2C2C2C] focus:border-[#F28C45] rounded-xl px-3 py-2 text-xs text-[#F5F1EA]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] text-[#6B6B6B]">
+                    Physical vinyl pressings and merchandise are packaged at the artist studio and dispatched via standard post.
+                  </p>
+                </div>
+              )}
+
               {/* Optional Artist Support Tip */}
               <div className="rounded-2xl bg-[#181818] border border-[#262626] p-6 space-y-4">
                 <div className="flex items-center justify-between">
@@ -422,6 +532,12 @@ export const CheckoutPage: React.FC = () => {
                   <span>Releases Subtotal</span>
                   <span className="text-[#F5F1EA]">${cartSubtotal.toFixed(2)}</span>
                 </div>
+                {hasPhysicalItems && (
+                  <div className="flex justify-between text-[#A5A5A5]">
+                    <span>Flat Rate Physical Shipping</span>
+                    <span className="text-[#F5F1EA]">${shippingFee.toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-[#A5A5A5]">
                   <span>Artist Tip</span>
                   <span className="text-[#F28C45]">+${tipAmount.toFixed(2)}</span>
