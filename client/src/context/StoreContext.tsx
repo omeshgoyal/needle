@@ -516,7 +516,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         body: JSON.stringify({
           buyerEmail: params.buyerEmail,
           tipAmount: params.tipAmount || 0,
-          items: cart.map(i => ({ albumId: i.albumId, format: i.format, quantity: i.quantity })),
+          items: cart.map(i => ({
+            albumId: i.albumId,
+            format: i.format,
+            quantity: i.quantity,
+            customPrice: i.customPrice,
+          })),
         }),
       });
     } catch (networkErr) {
@@ -785,7 +790,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (accessToken) {
       await reloadOrders();
     }
-    showToast(`"${checkoutAlbum.title}" added to your Collection ✨`, 'success');
+    showToast(`"${checkoutAlbum.title}" added to your Collection`, 'success');
     return item;
   };
 
