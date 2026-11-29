@@ -4,6 +4,7 @@ import {
   CollectionItem,
   DiscoveryRequest,
   DiscoveryResult,
+  FairDiscoveryResponse,
   Genre,
   Mood,
   VoiceNarrationRequest,
@@ -516,5 +517,24 @@ export const api = {
       runnerUpRecommendations: runners,
       curatorNote: `Render Discovery Pipeline executed successfully with high-affinity acoustic match.`,
     };
+  },
+
+  // 9. Needle Fair Discovery (The Beat Point: Algorithmic Fair Recommendation)
+  async getFairDiscovery(accessToken?: string): Promise<FairDiscoveryResponse | null> {
+    try {
+      const headers: HeadersInit = accessToken
+        ? { Authorization: `Bearer ${accessToken}` }
+        : {};
+      const res = await fetch(`${API_BASE}/discover/fair`, { headers });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.sections) {
+          return json;
+        }
+      }
+    } catch {
+      // Fallback
+    }
+    return null;
   },
 };
