@@ -351,7 +351,7 @@ export const GenrePage: React.FC = () => {
                       </h3>
                       <Link
                         to={`/artist/${album.artistId}`}
-                        onClick={(e) => e.stopPropagation()}
+                        onClick={(e: React.MouseEvent) => e.stopPropagation()}
                         className="text-xs text-[#A5A5A5] hover:text-[#F28C45] line-clamp-1 mt-0.5 inline-block"
                       >
                         {album.artistName}
