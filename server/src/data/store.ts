@@ -7,8 +7,11 @@ import {
   CollectionItem,
   Comment,
   GenreInfo,
+  InventoryRecord,
   ListeningHistoryEntry,
   Order,
+  Product,
+  ProductVariant,
   ReleaseFormat,
   Track,
   WishlistItem,
@@ -38,6 +41,11 @@ class DataStore {
   private announcementsByArtist: Map<string, Announcement[]> = new Map();
   private historyByUser: Map<string, ListeningHistoryEntry[]> = new Map();
 
+  // Product store
+  private products: Map<string, Product> = new Map();
+  private productVariants: Map<string, ProductVariant[]> = new Map(); // keyed by productId
+  private inventory: Map<string, InventoryRecord> = new Map(); // keyed by variantId
+
   constructor() {
     this.reset();
   }
@@ -55,6 +63,9 @@ class DataStore {
     this.commentsByAlbum.clear();
     this.announcementsByArtist.clear();
     this.historyByUser.clear();
+    this.products.clear();
+    this.productVariants.clear();
+    this.inventory.clear();
 
     for (const artist of INITIAL_ARTISTS) {
       this.artists.set(artist.id, { ...artist });
@@ -101,6 +112,108 @@ class DataStore {
       });
     }
     this.collectionByUser.set(DEFAULT_DEMO_USER_ID, defaultCollection);
+
+    // Seed sample physical merchandise & products for sample artist
+    const soraArtistId = '10000000-0000-4000-8000-000000000001';
+    const sampleProducts: Product[] = [
+      {
+        id: 'prod-sora-vinyl',
+        artistId: soraArtistId,
+        artistName: 'Sora & The Drift',
+        artistSlug: 'artist-sora-drift',
+        albumId: '20000000-0000-4000-8000-000000000001',
+        slug: 'resonance-in-grey-limited-vinyl',
+        title: 'Resonance in Grey — 180g Heavyweight Vinyl (Limited Edition)',
+        description: 'Pressed on 180-gram translucent smoke vinyl. Includes foil-stamped gatefold jacket, archival inner sleeve, and 12-page risograph booklet with recording notes.',
+        productType: 'vinyl',
+        price: 32.0,
+        compareAtPrice: 38.0,
+        allowPwyw: true,
+        minPwywPrice: 32.0,
+        currency: 'USD',
+        imageUrl: 'https://images.unsplash.com/photo-1539185441755-769473a23570?auto=format&fit=crop&w=800&q=80',
+        galleryUrls: [],
+        visibility: 'public',
+        isPhysical: true,
+        requiresShipping: true,
+        shippingPriceUsd: 6.0,
+        isPreorder: false,
+        isLimitedEdition: true,
+        editionSize: 500,
+        tags: ['vinyl', 'audiophile', 'ambient'],
+        metadata: { weightGrams: 420 },
+        isModeratedHidden: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: 'prod-sora-shirt',
+        artistId: soraArtistId,
+        artistName: 'Sora & The Drift',
+        artistSlug: 'artist-sora-drift',
+        slug: 'analog-tape-archive-heavyweight-tee',
+        title: 'Analog Tape Archive Heavyweight Tee',
+        description: 'Vintage wash 240gsm organic combed cotton. Screenprinted in Kyoto using water-based metallic silver and carbon black inks. Relaxed boxy cut.',
+        productType: 'merch',
+        price: 35.0,
+        allowPwyw: false,
+        currency: 'USD',
+        imageUrl: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80',
+        galleryUrls: [],
+        visibility: 'public',
+        isPhysical: true,
+        requiresShipping: true,
+        shippingPriceUsd: 5.0,
+        isPreorder: false,
+        isLimitedEdition: false,
+        tags: ['apparel', 'screenprint', 'cotton'],
+        metadata: {},
+        isModeratedHidden: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: 'prod-sora-cassette',
+        artistId: soraArtistId,
+        artistName: 'Sora & The Drift',
+        artistSlug: 'artist-sora-drift',
+        albumId: '20000000-0000-4000-8000-000000000017',
+        slug: 'drift-echoes-c40-cassette',
+        title: 'Drift Echoes — Chrome High-Bias C-40 Cassette',
+        description: 'Cobalt-loaded shell in clear Norelco case with 4-panel J-card printed on uncoated kraft paper. Duplicated in real time from master reel tape.',
+        productType: 'cassette',
+        price: 16.0,
+        allowPwyw: true,
+        minPwywPrice: 16.0,
+        currency: 'USD',
+        imageUrl: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?auto=format&fit=crop&w=800&q=80',
+        galleryUrls: [],
+        visibility: 'public',
+        isPhysical: true,
+        requiresShipping: true,
+        shippingPriceUsd: 4.5,
+        isPreorder: false,
+        isLimitedEdition: true,
+        editionSize: 150,
+        tags: ['cassette', 'tape', 'analog'],
+        metadata: {},
+        isModeratedHidden: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ];
+
+    for (const p of sampleProducts) {
+      this.products.set(p.id, { ...p });
+    }
+
+    const shirtVariants: ProductVariant[] = [
+      { id: 'var-sora-shirt-s', productId: 'prod-sora-shirt', title: 'Small', optionValues: { size: 'S' }, sortOrder: 1, isActive: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+      { id: 'var-sora-shirt-m', productId: 'prod-sora-shirt', title: 'Medium', optionValues: { size: 'M' }, sortOrder: 2, isActive: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+      { id: 'var-sora-shirt-l', productId: 'prod-sora-shirt', title: 'Large', optionValues: { size: 'L' }, sortOrder: 3, isActive: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+      { id: 'var-sora-shirt-xl', productId: 'prod-sora-shirt', title: 'X-Large', optionValues: { size: 'XL' }, sortOrder: 4, isActive: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+    ];
+    this.productVariants.set('prod-sora-shirt', shirtVariants);
   }
 
   public getGenres(): GenreInfo[] {
@@ -526,6 +639,23 @@ class DataStore {
     return ann;
   }
 
+  public updateAnnouncement(artistId: string, annId: string, patch: Partial<Pick<Announcement, 'title' | 'body'>>): Announcement | null {
+    const list = this.announcementsByArtist.get(artistId) || [];
+    const idx = list.findIndex((a) => a.id === annId);
+    if (idx < 0) return null;
+    list[idx] = { ...list[idx], ...patch };
+    this.announcementsByArtist.set(artistId, list);
+    return list[idx];
+  }
+
+  public deleteAnnouncement(artistId: string, annId: string): boolean {
+    const list = this.announcementsByArtist.get(artistId) || [];
+    const filtered = list.filter((a) => a.id !== annId);
+    if (filtered.length === list.length) return false;
+    this.announcementsByArtist.set(artistId, filtered);
+    return true;
+  }
+
   public addListeningHistory(userId: string, albumId: string, trackId?: string): void {
     const album = this.getAlbumById(albumId);
     if (!album) return;
@@ -548,6 +678,81 @@ class DataStore {
 
   public getListeningHistory(userId: string): ListeningHistoryEntry[] {
     return this.historyByUser.get(userId) || [];
+  }
+
+  // ---- Products ----
+  public getProduct(id: string): Product | undefined {
+    return this.products.get(id);
+  }
+
+  public getProductsByArtist(artistId: string): Product[] {
+    return Array.from(this.products.values()).filter((p) => p.artistId === artistId);
+  }
+
+  public getPublicProducts(filter?: { type?: string; artistId?: string; genre?: string }): Product[] {
+    let result = Array.from(this.products.values()).filter((p) => p.visibility === 'public');
+    if (filter?.type) {
+      result = result.filter((p) => p.productType === filter.type);
+    }
+    if (filter?.artistId) {
+      result = result.filter((p) => p.artistId === filter.artistId);
+    }
+    if (filter?.genre) {
+      const g = filter.genre.toLowerCase();
+      result = result.filter((p) => p.tags.some((t) => t.toLowerCase() === g));
+    }
+    return result;
+  }
+
+  public upsertProduct(product: Product): void {
+    this.products.set(product.id, { ...product });
+  }
+
+  public deleteProduct(id: string): void {
+    this.products.delete(id);
+    this.productVariants.delete(id);
+  }
+
+  public getVariantsByProduct(productId: string): ProductVariant[] {
+    return this.productVariants.get(productId) || [];
+  }
+
+  public upsertVariant(variant: ProductVariant): void {
+    const existing = this.productVariants.get(variant.productId) || [];
+    const idx = existing.findIndex((v) => v.id === variant.id);
+    if (idx >= 0) {
+      existing[idx] = { ...variant };
+    } else {
+      existing.push({ ...variant });
+    }
+    this.productVariants.set(variant.productId, existing);
+  }
+
+  public deleteVariant(productId: string, variantId: string): void {
+    const existing = this.productVariants.get(productId) || [];
+    this.productVariants.set(productId, existing.filter((v) => v.id !== variantId));
+    this.inventory.delete(variantId);
+  }
+
+  public getInventory(variantId: string): InventoryRecord | undefined {
+    return this.inventory.get(variantId);
+  }
+
+  public upsertInventory(record: InventoryRecord): void {
+    const key = record.variantId || record.productId;
+    this.inventory.set(key, { ...record });
+  }
+
+  // ---- Storefront Settings ----
+  private storefrontSettings: Map<string, Record<string, unknown>> = new Map();
+
+  public getStorefrontSettings(artistId: string): Record<string, unknown> {
+    return this.storefrontSettings.get(artistId) || {};
+  }
+
+  public upsertStorefrontSettings(artistId: string, settings: Record<string, unknown>): void {
+    const existing = this.storefrontSettings.get(artistId) || {};
+    this.storefrontSettings.set(artistId, { ...existing, ...settings });
   }
 
   public getArtistAnalytics(artistId: string): ArtistAnalytics {
