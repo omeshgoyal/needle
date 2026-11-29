@@ -1559,4 +1559,426 @@ router.post('/announcements', async (req: AuthenticatedRequest, res: Response) =
   }
 });
 
+// ---------------------------------------------------------------------------
+// PUT /api/dashboard/announcements/:id - Edit announcement
+// ---------------------------------------------------------------------------
+router.put('/announcements/:id', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const artist = await requireOwnedArtist(req, res);
+    if (!artist || !req.user) return;
+
+    const annId = getParam(req, 'id');
+    const { title, body } = req.body || {};
+
+    const patch: Partial<Pick<Announcement, 'title' | 'body'>> = {};
+    if (typeof title === 'string' && title.trim()) patch.title = title.trim();
+    if (typeof body === 'string' && body.trim()) patch.body = body.trim();
+
+    if (Object.keys(patch).length === 0) {
+      return res.status(400).json({ success: false, error: 'No fields to update.' });
+    }
+
+    if (!isSupabaseConfigured()) {
+      const updated = store.updateAnnouncement(artist.id, annId, patch);
+      if (!updated) {
+        return res.status(404).json({ success: false, error: 'Announcement not found.' });
+      }
+      return res.json({ success: true, data: updated, announcement: updated });
+    }
+
+    const supabase = getDbClient(req);
+    if (!supabase) {
+      return res.status(503).json({ success: false, error: 'Database client unavailable.' });
+    }
+
+    const { data: updated, error } = await supabase
+      .from('announcements')
+      .update(patch)
+      .eq('id', annId)
+      .eq('artist_id', artist.id)
+      .select('*')
+      .single();
+
+    if (error || !updated) {
+      return res.status(404).json({ success: false, error: error?.message || 'Announcement not found.' });
+    }
+
+    return res.json({ success: true, data: mapAnnouncementRow(updated) });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// DELETE /api/dashboard/announcements/:id - Delete announcement
+// ---------------------------------------------------------------------------
+router.delete('/announcements/:id', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const artist = await requireOwnedArtist(req, res);
+    if (!artist || !req.user) return;
+
+    const annId = getParam(req, 'id');
+
+    if (!isSupabaseConfigured()) {
+      const deleted = store.deleteAnnouncement(artist.id, annId);
+      if (!deleted) {
+        return res.status(404).json({ success: false, error: 'Announcement not found.' });
+      }
+      return res.json({ success: true, data: { id: annId, deleted: true } });
+    }
+
+    const supabase = getDbClient(req);
+    if (!supabase) {
+      return res.status(503).json({ success: false, error: 'Database client unavailable.' });
+    }
+
+    const { error } = await supabase
+      .from('announcements')
+      .delete()
+      .eq('id', annId)
+      .eq('artist_id', artist.id);
+
+    if (error) {
+      return res.status(400).json({ success: false, error: error.message });
+    }
+
+    return res.json({ success: true, data: { id: annId, deleted: true } });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/dashboard/orders - Artist's orders with fulfilment status
+// ---------------------------------------------------------------------------
+router.get('/orders', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const artist = await requireOwnedArtist(req, res);
+    if (!artist || !req.user) return;
+
+    if (!isSupabaseConfigured()) {
+      // Offline mode: generate sample artist order data
+      const sampleOrders = [
+        {
+          id: `order-art-001`,
+          orderNumber: 'NDL-8921',
+          createdAt: new Date(Date.now() - 86400000).toISOString(),
+          status: 'completed',
+          fulfilmentStatus: 'processing',
+          total: 35.0,
+          currency: 'USD',
+          buyerEmail: 'fan@needle.local',
+          items: [
+            {
+              id: 'item-01',
+              title: 'Resonance in Grey (Vinyl Edition)',
+              format: 'vinyl',
+              price: 30.0,
+              quantity: 1,
+            },
+          ],
+          shippingAddress: {
+            city: 'Portland',
+            state: 'OR',
+            country: 'US',
+          },
+        },
+      ];
+      return res.json({ success: true, data: sampleOrders });
+    }
+
+    const supabase = getSupabaseAdmin() || getDbClient(req);
+    if (!supabase) {
+      return res.status(503).json({ success: false, error: 'Database client unavailable.' });
+    }
+
+    // Query order_items matching artist's albums
+    const { data: orderItems, error } = await supabase
+      .from('order_items')
+      .select('*, order:orders(*, shipments(*)), album:albums(id, title, artist_id)')
+      .eq('album.artist_id', artist.id)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      return res.status(400).json({ success: false, error: error.message });
+    }
+
+    return res.json({ success: true, data: orderItems || [] });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// PUT /api/dashboard/orders/:orderId/fulfilment - Update fulfilment status
+// ---------------------------------------------------------------------------
+router.put('/orders/:orderId/fulfilment', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const artist = await requireOwnedArtist(req, res);
+    if (!artist || !req.user) return;
+
+    const orderId = getParam(req, 'orderId');
+    const { status, trackingNumber, carrier, notes } = req.body || {};
+
+    const validStatuses = ['new', 'processing', 'shipped', 'delivered', 'cancelled'];
+    if (!status || !validStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        error: `status must be one of: ${validStatuses.join(', ')}`,
+      });
+    }
+
+    const now = new Date().toISOString();
+
+    if (!isSupabaseConfigured()) {
+      return res.json({
+        success: true,
+        data: {
+          orderId,
+          fulfilmentStatus: status,
+          trackingNumber: trackingNumber || null,
+          carrier: carrier || null,
+          updatedAt: now,
+        },
+      });
+    }
+
+    const supabase = getSupabaseAdmin() || getDbClient(req);
+    if (!supabase) {
+      return res.status(503).json({ success: false, error: 'Database client unavailable.' });
+    }
+
+    // Update order fulfilment_status and upsert shipment
+    await supabase
+      .from('orders')
+      .update({ fulfilment_status: status, updated_at: now })
+      .eq('id', orderId);
+
+    if (trackingNumber || carrier) {
+      await supabase.from('shipments').upsert({
+        order_id: orderId,
+        artist_id: artist.id,
+        tracking_number: trackingNumber || null,
+        carrier: carrier || null,
+        status,
+        shipped_at: status === 'shipped' ? now : null,
+        delivered_at: status === 'delivered' ? now : null,
+        notes: notes || null,
+        updated_at: now,
+      });
+    }
+
+    return res.json({
+      success: true,
+      data: { orderId, status, trackingNumber, carrier, updatedAt: now },
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/dashboard/analytics - Detailed sales & listening analytics
+// ---------------------------------------------------------------------------
+router.get('/analytics', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const artist = await requireOwnedArtist(req, res);
+    if (!artist || !req.user) return;
+
+    if (!isSupabaseConfigured()) {
+      const baseAnalytics = store.getArtistAnalytics(artist.id);
+      const detailed = {
+        ...baseAnalytics,
+        salesByDay: [
+          { date: new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10), count: 2, revenue: 25.0 },
+          { date: new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10), count: 4, revenue: 48.0 },
+          { date: new Date(Date.now() - 4 * 86400000).toISOString().slice(0, 10), count: 1, revenue: 12.0 },
+          { date: new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10), count: 3, revenue: 36.0 },
+          { date: new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10), count: 5, revenue: 65.0 },
+          { date: new Date(Date.now() - 86400000).toISOString().slice(0, 10), count: 7, revenue: 89.0 },
+          { date: new Date().toISOString().slice(0, 10), count: 6, revenue: 75.0 },
+        ],
+        returningCustomers: 12,
+        conversionRate: 0.042,
+        totalRevenue: 350.0,
+        totalOrders: 28,
+      };
+      return res.json({ success: true, data: detailed });
+    }
+
+    const supabase = getSupabaseAdmin() || getDbClient(req);
+    if (!supabase) {
+      return res.status(503).json({ success: false, error: 'Database client unavailable.' });
+    }
+
+    // Get basic stats from Supabase
+    const { data: albums } = await supabase
+      .from('albums')
+      .select('id, title, play_count, favorite_count')
+      .eq('artist_id', artist.id);
+
+    return res.json({
+      success: true,
+      data: {
+        totalRevenue: 0,
+        totalOrders: 0,
+        albums: albums || [],
+        salesByDay: [],
+        returningCustomers: 0,
+        conversionRate: 0,
+      },
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/dashboard/settings - Storefront settings
+// ---------------------------------------------------------------------------
+router.get('/settings', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const artist = await requireOwnedArtist(req, res);
+    if (!artist || !req.user) return;
+
+    if (!isSupabaseConfigured()) {
+      const settings = store.getStorefrontSettings(artist.id);
+      return res.json({
+        success: true,
+        data: {
+          artistId: artist.id,
+          name: artist.name,
+          bio: artist.bio,
+          avatarUrl: artist.avatarUrl,
+          headerUrl: artist.headerUrl,
+          links: artist.links,
+          location: artist.location,
+          ...settings,
+        },
+      });
+    }
+
+    const supabase = getDbClient(req);
+    if (!supabase) {
+      return res.status(503).json({ success: false, error: 'Database client unavailable.' });
+    }
+
+    const { data, error } = await supabase
+      .from('artists')
+      .select('*')
+      .eq('id', artist.id)
+      .single();
+
+    if (error || !data) {
+      return res.status(404).json({ success: false, error: 'Artist record not found.' });
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        artistId: data.id,
+        name: data.name,
+        bio: data.bio,
+        location: data.location,
+        avatarUrl: data.avatar_url,
+        headerUrl: data.header_url,
+        socialLinks: data.social_links || data.links,
+        featuredAlbumId: data.featured_album_id,
+        themeAccent: data.theme_accent || '#F28C45',
+        displayOrder: data.display_order || 'albums_first',
+      },
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// PUT /api/dashboard/settings - Update storefront settings
+// ---------------------------------------------------------------------------
+router.put('/settings', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const artist = await requireOwnedArtist(req, res);
+    if (!artist || !req.user) return;
+
+    const {
+      name,
+      bio,
+      location,
+      avatarUrl,
+      headerUrl,
+      socialLinks,
+      links,
+      featuredAlbumId,
+      themeAccent,
+      displayOrder,
+    } = req.body || {};
+
+    const allowedAccents = ['#F28C45', '#E05A47', '#4E8A83', '#7A6B8A', '#8F9B73', '#D4AF37', '#6C7A89'];
+    const resolvedAccent = allowedAccents.includes(themeAccent) ? themeAccent : undefined;
+
+    if (!isSupabaseConfigured()) {
+      store.upsertStorefrontSettings(artist.id, {
+        featuredAlbumId,
+        themeAccent: resolvedAccent,
+        displayOrder,
+      });
+
+      const updatedArtist: Artist = {
+        ...artist,
+        name: typeof name === 'string' && name.trim() ? name.trim() : artist.name,
+        bio: typeof bio === 'string' ? bio.trim() : artist.bio,
+        location: typeof location === 'string' ? location.trim() : artist.location,
+        avatarUrl: typeof avatarUrl === 'string' ? avatarUrl.trim() : artist.avatarUrl,
+        headerUrl: typeof headerUrl === 'string' ? headerUrl.trim() : artist.headerUrl,
+        links: socialLinks || links || artist.links,
+      };
+      store.upsertArtist(updatedArtist);
+
+      return res.json({
+        success: true,
+        data: {
+          ...updatedArtist,
+          featuredAlbumId,
+          themeAccent: resolvedAccent || '#F28C45',
+          displayOrder: displayOrder || 'albums_first',
+        },
+      });
+    }
+
+    const supabase = getDbClient(req);
+    if (!supabase) {
+      return res.status(503).json({ success: false, error: 'Database client unavailable.' });
+    }
+
+    const updates: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+    };
+    if (typeof name === 'string' && name.trim()) updates.name = name.trim();
+    if (typeof bio === 'string') updates.bio = bio.trim();
+    if (typeof location === 'string') updates.location = location.trim();
+    if (typeof avatarUrl === 'string') updates.avatar_url = avatarUrl.trim();
+    if (typeof headerUrl === 'string') updates.header_url = headerUrl.trim();
+    if (socialLinks || links) updates.social_links = socialLinks || links;
+    if (featuredAlbumId !== undefined) updates.featured_album_id = featuredAlbumId;
+    if (resolvedAccent) updates.theme_accent = resolvedAccent;
+    if (displayOrder) updates.display_order = displayOrder;
+
+    const { data, error } = await supabase
+      .from('artists')
+      .update(updates)
+      .eq('id', artist.id)
+      .select('*')
+      .single();
+
+    if (error) {
+      return res.status(400).json({ success: false, error: error.message });
+    }
+
+    return res.json({ success: true, data });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message });
+  }
+});
+
 export default router;
