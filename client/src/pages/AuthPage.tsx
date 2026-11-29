@@ -294,10 +294,17 @@ export const AuthPage: React.FC = () => {
           {error && (
             <div
               role="alert"
-              className="rounded-xl bg-red-950/40 border border-red-500/40 px-4 py-3 flex items-start gap-2.5 text-xs text-red-200"
+              className="rounded-xl bg-red-950/40 border border-red-500/40 px-4 py-3 flex flex-col gap-1.5 text-xs text-red-200"
             >
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-              <span>{error}</span>
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+              {error.toLowerCase().includes('rate limit') && (
+                <div className="mt-1 pt-1.5 border-t border-red-900/40 text-[11px] text-[#A5A5A5] leading-relaxed">
+                  Tip: Supabase free-tier SMTP limits confirmation emails to 3 per hour. In Supabase Dashboard under Authentication &rarr; Providers &rarr; Email, turn off &ldquo;Confirm email&rdquo; to allow instant account activation without email rate limits.
+                </div>
+              )}
             </div>
           )}
 
