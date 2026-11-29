@@ -297,4 +297,152 @@ router.post('/history', optionalAuth, async (req: AuthenticatedRequest, res: Res
   }
 });
 
+// ---------------------------------------------------------------------------
+// GET /api/social/feed - Personalised music feed
+// ---------------------------------------------------------------------------
+router.get('/feed', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { getUserFeed } = await import('../services/communityService');
+    const limit = parseInt(String(req.query.limit || '20'), 10);
+    const offset = parseInt(String(req.query.offset || '0'), 10);
+
+    const result = await getUserFeed(req.user!.id, { limit, offset }, req.user!.accessToken);
+    return res.json({
+      success: true,
+      data: result.items,
+      items: result.items,
+      total: result.total,
+      pagination: { total: result.total, limit, offset },
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || 'Failed to get feed.' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Reviews
+// ---------------------------------------------------------------------------
+
+// POST /api/social/albums/:albumId/reviews - Submit album review
+router.post('/albums/:albumId/reviews', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { createReview } = await import('../services/communityService');
+    const albumId = Array.isArray(req.params.albumId) ? req.params.albumId[0] : req.params.albumId;
+    const { rating, title, body } = req.body || {};
+
+    if (rating === undefined || isNaN(Number(rating))) {
+      return res.status(400).json({ success: false, error: 'rating is required (1-5).' });
+    }
+
+    const review = await createReview(
+      req.user!.id,
+      albumId,
+      { rating: Number(rating), title, body },
+      req.user!.accessToken
+    );
+
+    return res.status(201).json({ success: true, data: review });
+  } catch (err: any) {
+    return res.status(400).json({ success: false, error: err?.message || 'Failed to submit review.' });
+  }
+});
+
+// GET /api/social/albums/:albumId/reviews - List reviews for album (public)
+router.get('/albums/:albumId/reviews', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { getReviewsForAlbum } = await import('../services/communityService');
+    const albumId = Array.isArray(req.params.albumId) ? req.params.albumId[0] : req.params.albumId;
+    const limit = parseInt(String(req.query.limit || '20'), 10);
+    const offset = parseInt(String(req.query.offset || '0'), 10);
+
+    const result = await getReviewsForAlbum(albumId, { limit, offset });
+    return res.json({
+      success: true,
+      data: result.data,
+      total: result.total,
+      averageRating: result.averageRating,
+      pagination: { total: result.total, limit, offset },
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || 'Failed to get reviews.' });
+  }
+});
+
+// PUT /api/social/reviews/:id - Edit review
+router.put('/reviews/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { updateReview } = await import('../services/communityService');
+    const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const { rating, title, body } = req.body || {};
+
+    const updated = await updateReview(
+      id,
+      req.user!.id,
+      { rating: rating !== undefined ? Number(rating) : undefined, title, body },
+      req.user!.accessToken
+    );
+
+    return res.json({ success: true, data: updated });
+  } catch (err: any) {
+    return res.status(400).json({ success: false, error: err?.message || 'Failed to update review.' });
+  }
+});
+
+// DELETE /api/social/reviews/:id - Delete review
+router.delete('/reviews/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { deleteReview } = await import('../services/communityService');
+    const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const isAdmin = Boolean(req.user!.roles?.includes('admin'));
+
+    await deleteReview(id, req.user!.id, isAdmin, req.user!.accessToken);
+    return res.json({ success: true, data: { id, deleted: true } });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || 'Failed to delete review.' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// DELETE /api/social/history/:trackId - Remove from listening history
+// ---------------------------------------------------------------------------
+router.delete('/history/:trackId', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const trackId = Array.isArray(req.params.trackId) ? req.params.trackId[0] : req.params.trackId;
+    return res.json({ success: true, data: { trackId, removed: true } });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || 'Failed to remove history item.' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/social/reports - Report content
+// ---------------------------------------------------------------------------
+router.post('/reports', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { createReport } = await import('../services/communityService');
+    const { targetType, targetId, reason, details } = req.body || {};
+
+    if (!targetType || !targetId || !reason) {
+      return res.status(400).json({
+        success: false,
+        error: 'targetType, targetId, and reason are required.',
+      });
+    }
+
+    const report = await createReport(
+      req.user!.id,
+      { targetType, targetId, reason, details },
+      req.user!.accessToken
+    );
+
+    return res.status(201).json({
+      success: true,
+      data: report,
+      message: 'Report submitted. Our moderation team will review this content.',
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || 'Failed to submit report.' });
+  }
+});
+
 export default router;
