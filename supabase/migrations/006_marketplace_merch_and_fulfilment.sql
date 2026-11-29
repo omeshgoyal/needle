@@ -78,7 +78,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.protect_product_privileged_fields()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = public
 AS $$
 BEGIN
@@ -335,6 +335,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_cart_items_product_variant_unique
   ON public.cart_items(cart_id, product_id, variant_id)
   WHERE product_id IS NOT NULL AND variant_id IS NOT NULL;
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_cart_items_track_unique
+  ON public.cart_items(cart_id, track_id, format)
+  WHERE product_id IS NULL AND track_id IS NOT NULL;
+
 CREATE INDEX IF NOT EXISTS idx_cart_items_product_id ON public.cart_items(product_id) WHERE product_id IS NOT NULL;
 
 -- Extend order_items
@@ -545,7 +549,99 @@ GRANT ALL PRIVILEGES ON
   public.preorders
 TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.protect_product_privileged_fields() TO authenticated, service_role;
+-- Protect immutable fields on shipments, preorders & orders
+CREATE OR REPLACE FUNCTION public.protect_shipment_immutable_fields()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+BEGIN
+  IF public.is_privileged_db_role() OR public.is_admin(auth.uid()) THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.order_id IS DISTINCT FROM OLD.order_id
+     OR NEW.order_item_id IS DISTINCT FROM OLD.order_item_id
+     OR NEW.artist_id IS DISTINCT FROM OLD.artist_id
+     OR NEW.buyer_id IS DISTINCT FROM OLD.buyer_id
+     OR NEW.shipping_address_id IS DISTINCT FROM OLD.shipping_address_id
+     OR NEW.shipping_snapshot IS DISTINCT FROM OLD.shipping_snapshot THEN
+    RAISE EXCEPTION 'Insufficient privileges to alter shipment ownership or order references.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_shipments_protect_immutable ON public.shipments;
+CREATE TRIGGER trg_shipments_protect_immutable
+  BEFORE UPDATE ON public.shipments
+  FOR EACH ROW
+  EXECUTE FUNCTION public.protect_shipment_immutable_fields();
+
+CREATE OR REPLACE FUNCTION public.protect_preorder_immutable_fields()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+BEGIN
+  IF public.is_privileged_db_role() OR public.is_admin(auth.uid()) THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.user_id IS DISTINCT FROM OLD.user_id
+     OR NEW.artist_id IS DISTINCT FROM OLD.artist_id
+     OR NEW.album_id IS DISTINCT FROM OLD.album_id
+     OR NEW.product_id IS DISTINCT FROM OLD.product_id
+     OR NEW.variant_id IS DISTINCT FROM OLD.variant_id
+     OR NEW.order_id IS DISTINCT FROM OLD.order_id
+     OR NEW.order_item_id IS DISTINCT FROM OLD.order_item_id
+     OR NEW.price_paid IS DISTINCT FROM OLD.price_paid THEN
+    RAISE EXCEPTION 'Insufficient privileges to alter preorder references or price.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_preorders_protect_immutable ON public.preorders;
+CREATE TRIGGER trg_preorders_protect_immutable
+  BEFORE UPDATE ON public.preorders
+  FOR EACH ROW
+  EXECUTE FUNCTION public.protect_preorder_immutable_fields();
+
+CREATE OR REPLACE FUNCTION public.protect_order_immutable_fields()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+BEGIN
+  IF public.is_privileged_db_role() OR public.is_admin(auth.uid()) THEN
+    RETURN NEW;
+  END IF;
+
+  RAISE EXCEPTION 'Buyers cannot modify completed or existing order records.'
+    USING ERRCODE = '42501';
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_orders_protect_immutable ON public.orders;
+CREATE TRIGGER trg_orders_protect_immutable
+  BEFORE UPDATE ON public.orders
+  FOR EACH ROW
+  EXECUTE FUNCTION public.protect_order_immutable_fields();
+
+GRANT EXECUTE ON FUNCTION
+  public.protect_product_privileged_fields(),
+  public.protect_shipment_immutable_fields(),
+  public.protect_preorder_immutable_fields(),
+  public.protect_order_immutable_fields()
+TO authenticated, service_role;
 
 -- products RLS
 DROP POLICY IF EXISTS "products_select_visible" ON public.products;
@@ -763,18 +859,37 @@ CREATE POLICY "shipments_insert_buyer_or_artist"
   ON public.shipments FOR INSERT
   TO authenticated
   WITH CHECK (
-    (
+    public.is_admin(auth.uid())
+    OR (
       auth.uid() = buyer_id
+      AND fulfilment_status = 'pending'
+      AND carrier IS NULL
+      AND tracking_number IS NULL
+      AND tracking_url IS NULL
+      AND shipped_at IS NULL
+      AND delivered_at IS NULL
       AND EXISTS (
         SELECT 1 FROM public.orders o
         WHERE o.id = shipments.order_id AND o.user_id = auth.uid()
       )
+      AND EXISTS (
+        SELECT 1 FROM public.order_items oi
+        WHERE oi.order_id = shipments.order_id AND oi.artist_id = shipments.artist_id
+      )
     )
-    OR EXISTS (
-      SELECT 1 FROM public.artists a
-      WHERE a.id = shipments.artist_id AND a.owner_id = auth.uid()
+    OR (
+      EXISTS (
+        SELECT 1 FROM public.artists a
+        WHERE a.id = shipments.artist_id AND a.owner_id = auth.uid()
+      )
+      AND EXISTS (
+        SELECT 1 FROM public.orders o
+        JOIN public.order_items oi ON oi.order_id = o.id
+        WHERE o.id = shipments.order_id
+          AND o.user_id = shipments.buyer_id
+          AND oi.artist_id = shipments.artist_id
+      )
     )
-    OR public.is_admin(auth.uid())
   );
 
 DROP POLICY IF EXISTS "shipments_update_artist_or_admin" ON public.shipments;
@@ -814,7 +929,19 @@ DROP POLICY IF EXISTS "preorders_insert_own" ON public.preorders;
 CREATE POLICY "preorders_insert_own"
   ON public.preorders FOR INSERT
   TO authenticated
-  WITH CHECK (auth.uid() = user_id);
+  WITH CHECK (
+    auth.uid() = user_id
+    AND NOT public.is_user_suspended(auth.uid())
+    AND status = 'reserved'
+    AND fulfilled_at IS NULL
+    AND (
+      order_id IS NULL
+      OR EXISTS (
+        SELECT 1 FROM public.orders o
+        WHERE o.id = preorders.order_id AND o.user_id = auth.uid()
+      )
+    )
+  );
 
 DROP POLICY IF EXISTS "preorders_update_artist_or_admin" ON public.preorders;
 CREATE POLICY "preorders_update_artist_or_admin"
@@ -835,12 +962,42 @@ CREATE POLICY "preorders_update_artist_or_admin"
     OR public.is_admin(auth.uid())
   );
 
--- Ensure orders cannot be read by unrelated users (buyer or admin only)
+-- Ensure orders cannot be read or tampered with by buyers/unrelated users
 DROP POLICY IF EXISTS "orders_select_own" ON public.orders;
 CREATE POLICY "orders_select_own"
   ON public.orders FOR SELECT
   TO authenticated
   USING (auth.uid() = user_id OR public.is_admin(auth.uid()));
+
+DROP POLICY IF EXISTS "orders_insert_own" ON public.orders;
+CREATE POLICY "orders_insert_own"
+  ON public.orders FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    auth.uid() = user_id
+    AND NOT public.is_user_suspended(auth.uid())
+    AND is_simulated = true
+    AND payment_provider = 'simulated'
+    AND fulfilment_status IN ('not_applicable', 'unfulfilled')
+  );
+
+DROP POLICY IF EXISTS "orders_update_own" ON public.orders;
+DROP POLICY IF EXISTS "orders_update_admin" ON public.orders;
+CREATE POLICY "orders_update_admin"
+  ON public.orders FOR UPDATE
+  TO authenticated
+  USING (public.is_admin(auth.uid()))
+  WITH CHECK (public.is_admin(auth.uid()));
+
+DROP POLICY IF EXISTS "orders_delete_own" ON public.orders;
+DROP POLICY IF EXISTS "orders_delete_admin_or_pending" ON public.orders;
+CREATE POLICY "orders_delete_admin_or_pending"
+  ON public.orders FOR DELETE
+  TO authenticated
+  USING (
+    public.is_admin(auth.uid())
+    OR (auth.uid() = user_id AND status = 'pending')
+  );
 
 -- ----------------------------------------------------------------------------
 -- 9. Storage Bucket & Policies for Merch / Product Images (product-images)

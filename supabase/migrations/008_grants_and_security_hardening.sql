@@ -143,6 +143,12 @@ CREATE POLICY "album_genres_select_visible"
     )
   );
 
+DROP POLICY IF EXISTS "artists_delete_owner" ON public.artists;
+CREATE POLICY "artists_delete_owner"
+  ON public.artists FOR DELETE
+  TO authenticated
+  USING (owner_id = auth.uid() OR public.is_admin(auth.uid()));
+
 DROP POLICY IF EXISTS "albums_delete_owner" ON public.albums;
 CREATE POLICY "albums_delete_owner"
   ON public.albums FOR DELETE

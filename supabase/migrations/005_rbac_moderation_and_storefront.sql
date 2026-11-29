@@ -13,6 +13,7 @@ CREATE OR REPLACE FUNCTION public.is_privileged_db_role()
 RETURNS BOOLEAN
 LANGUAGE sql
 STABLE
+SECURITY INVOKER
 AS $$
   SELECT
     current_user IN ('postgres', 'supabase_admin', 'service_role')
@@ -397,7 +398,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.protect_profile_privileged_fields()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = public
 AS $$
 BEGIN
@@ -441,7 +442,7 @@ CREATE TRIGGER trg_profiles_protect_privileged
 CREATE OR REPLACE FUNCTION public.protect_artist_privileged_fields()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = public
 AS $$
 BEGIN
@@ -484,7 +485,7 @@ CREATE TRIGGER trg_artists_protect_privileged
 CREATE OR REPLACE FUNCTION public.protect_artist_application_fields()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = public
 AS $$
 BEGIN
@@ -542,7 +543,7 @@ CREATE TRIGGER trg_artist_applications_protect
 CREATE OR REPLACE FUNCTION public.protect_album_privileged_fields()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = public
 AS $$
 BEGIN

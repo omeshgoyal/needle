@@ -135,7 +135,7 @@ ALTER TABLE public.comments
 CREATE OR REPLACE FUNCTION public.handle_comment_update()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = public
 AS $$
 BEGIN
@@ -190,7 +190,7 @@ CREATE TRIGGER trg_reviews_updated_at
 CREATE OR REPLACE FUNCTION public.handle_review_write()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = public
 AS $$
 BEGIN
@@ -562,7 +562,7 @@ CREATE TRIGGER trg_messages_sync_conversation
 CREATE OR REPLACE FUNCTION public.protect_message_update()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = public
 AS $$
 BEGIN
@@ -588,6 +588,37 @@ CREATE TRIGGER trg_messages_protect_update
   BEFORE UPDATE ON public.messages
   FOR EACH ROW
   EXECUTE FUNCTION public.protect_message_update();
+
+CREATE OR REPLACE FUNCTION public.protect_conversation_fields()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+BEGIN
+  IF public.is_privileged_db_role() OR public.is_admin(auth.uid()) THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.participant_a_id IS DISTINCT FROM OLD.participant_a_id
+     OR NEW.participant_b_id IS DISTINCT FROM OLD.participant_b_id
+     OR NEW.artist_id IS DISTINCT FROM OLD.artist_id
+     OR NEW.last_message_at IS DISTINCT FROM OLD.last_message_at
+     OR NEW.last_message_preview IS DISTINCT FROM OLD.last_message_preview
+     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+    RAISE EXCEPTION 'Insufficient privileges to alter conversation participants or metadata.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_conversations_protect_fields ON public.conversations;
+CREATE TRIGGER trg_conversations_protect_fields
+  BEFORE UPDATE ON public.conversations
+  FOR EACH ROW
+  EXECUTE FUNCTION public.protect_conversation_fields();
 
 -- ----------------------------------------------------------------------------
 -- 7. Artist Subscription Tiers & Simulated Fan Subscriptions
@@ -639,6 +670,48 @@ CREATE TRIGGER trg_subscriptions_updated_at
   BEFORE UPDATE ON public.subscriptions
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
+
+CREATE OR REPLACE FUNCTION public.protect_subscription_fields()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+BEGIN
+  IF public.is_privileged_db_role() OR public.is_admin(auth.uid()) THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.user_id IS DISTINCT FROM OLD.user_id
+     OR NEW.artist_id IS DISTINCT FROM OLD.artist_id
+     OR NEW.is_simulated IS DISTINCT FROM OLD.is_simulated
+     OR NEW.started_at IS DISTINCT FROM OLD.started_at
+     OR NEW.current_period_end > OLD.current_period_end THEN
+    RAISE EXCEPTION 'Insufficient privileges to alter subscription billing or ownership fields.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF NEW.tier_id IS DISTINCT FROM OLD.tier_id THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM public.subscription_tiers st
+      WHERE st.id = NEW.tier_id
+        AND st.artist_id = OLD.artist_id
+        AND st.is_active = true
+    ) THEN
+      RAISE EXCEPTION 'Target subscription tier is invalid or inactive for this artist.'
+        USING ERRCODE = '42501';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_subscriptions_protect_fields ON public.subscriptions;
+CREATE TRIGGER trg_subscriptions_protect_fields
+  BEFORE UPDATE ON public.subscriptions
+  FOR EACH ROW
+  EXECUTE FUNCTION public.protect_subscription_fields();
 
 -- ----------------------------------------------------------------------------
 -- 8. Private Stream Links
@@ -798,7 +871,9 @@ GRANT EXECUTE ON FUNCTION
   public.validate_discount_code(UUID, TEXT),
   public.redeem_download_code(TEXT),
   public.sync_conversation_last_message(),
-  public.protect_message_update()
+  public.protect_message_update(),
+  public.protect_conversation_fields(),
+  public.protect_subscription_fields()
 TO authenticated, service_role;
 
 GRANT EXECUTE ON FUNCTION public.validate_discount_code(UUID, TEXT) TO anon;
@@ -997,7 +1072,24 @@ DROP POLICY IF EXISTS "discount_redemptions_insert_own" ON public.discount_redem
 CREATE POLICY "discount_redemptions_insert_own"
   ON public.discount_redemptions FOR INSERT
   TO authenticated
-  WITH CHECK (auth.uid() = user_id);
+  WITH CHECK (
+    public.is_admin(auth.uid())
+    OR (
+      auth.uid() = user_id
+      AND order_id IS NOT NULL
+      AND EXISTS (
+        SELECT 1 FROM public.orders o
+        WHERE o.id = discount_redemptions.order_id AND o.user_id = auth.uid()
+      )
+      AND EXISTS (
+        SELECT 1 FROM public.discount_codes dc
+        WHERE dc.id = discount_redemptions.discount_code_id
+          AND dc.is_active = true
+          AND dc.starts_at <= now()
+          AND (dc.expires_at IS NULL OR dc.expires_at >= now())
+      )
+    )
+  );
 
 -- download_codes RLS: strictly artist owner & admin
 DROP POLICY IF EXISTS "download_codes_select_owner_or_admin" ON public.download_codes;
@@ -1070,6 +1162,10 @@ CREATE POLICY "conversations_insert_participants"
   WITH CHECK (
     (auth.uid() = participant_a_id OR auth.uid() = participant_b_id)
     AND NOT public.is_user_suspended(auth.uid())
+    AND (
+      artist_id IS NULL
+      OR public.is_artist_active(artist_id)
+    )
   );
 
 DROP POLICY IF EXISTS "conversations_update_participants" ON public.conversations;
@@ -1184,7 +1280,15 @@ CREATE POLICY "subscriptions_insert_own"
   WITH CHECK (
     auth.uid() = user_id
     AND is_simulated = true
+    AND status = 'active'
     AND NOT public.is_user_suspended(auth.uid())
+    AND public.is_artist_active(artist_id)
+    AND EXISTS (
+      SELECT 1 FROM public.subscription_tiers st
+      WHERE st.id = subscriptions.tier_id
+        AND st.artist_id = subscriptions.artist_id
+        AND st.is_active = true
+    )
   );
 
 DROP POLICY IF EXISTS "subscriptions_update_own_or_admin" ON public.subscriptions;
@@ -1294,13 +1398,24 @@ CREATE POLICY "listening_party_participants_insert_own"
   WITH CHECK (
     auth.uid() = user_id
     AND NOT public.is_user_suspended(auth.uid())
-    AND (
-      role = 'listener'
-      OR EXISTS (
-        SELECT 1 FROM public.listening_parties lp
-        WHERE lp.id = listening_party_participants.party_id AND lp.host_id = auth.uid()
-      )
-      OR public.is_admin(auth.uid())
+    AND EXISTS (
+      SELECT 1 FROM public.listening_parties lp
+      WHERE lp.id = listening_party_participants.party_id
+        AND lp.status IN ('scheduled', 'live')
+        AND (
+          (lp.is_public = true AND lp.is_moderated_hidden = false AND public.is_artist_active(lp.artist_id))
+          OR lp.host_id = auth.uid()
+          OR EXISTS (
+            SELECT 1 FROM public.artists a
+            WHERE a.id = lp.artist_id AND a.owner_id = auth.uid()
+          )
+          OR public.is_admin(auth.uid())
+        )
+        AND (
+          listening_party_participants.role = 'listener'
+          OR lp.host_id = auth.uid()
+          OR public.is_admin(auth.uid())
+        )
     )
   );
 
@@ -1366,6 +1481,19 @@ CREATE POLICY "listening_party_messages_insert_own"
       WHERE lp.id = listening_party_messages.party_id
         AND lp.status IN ('scheduled', 'live')
         AND lp.is_moderated_hidden = false
+        AND (
+          (lp.is_public = true AND public.is_artist_active(lp.artist_id))
+          OR lp.host_id = auth.uid()
+          OR EXISTS (
+            SELECT 1 FROM public.artists a
+            WHERE a.id = lp.artist_id AND a.owner_id = auth.uid()
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.listening_party_participants lpp
+            WHERE lpp.party_id = lp.id AND lpp.user_id = auth.uid()
+          )
+          OR public.is_admin(auth.uid())
+        )
     )
   );
 
