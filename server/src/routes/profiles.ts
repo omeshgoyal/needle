@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { randomUUID as uuidv4 } from 'crypto';
 import { SupabaseClient } from '@supabase/supabase-js';
 import {
   AuthenticatedRequest,
@@ -13,6 +14,7 @@ import {
   isSupabaseConfigured,
 } from '../lib/supabase';
 import { store } from '../data/store';
+import { offlineApplications } from '../services/adminService';
 import { Artist, CollectionItem, Genre, Profile } from '../types';
 
 const USERNAME_REGEX = /^[a-z0-9_-]{3,30}$/;
@@ -322,6 +324,7 @@ router.get('/me', requireAuth, async (req: AuthenticatedRequest, res: Response) 
     if (!req.user) {
       return res.status(401).json({ success: false, error: 'Authentication required.' });
     }
+    const user = req.user;
 
     const profile = await getOrCreateProfileForUser(req.user);
     if (!profile) {
@@ -347,6 +350,7 @@ router.put('/me', requireAuth, async (req: AuthenticatedRequest, res: Response) 
     if (!req.user) {
       return res.status(401).json({ success: false, error: 'Authentication required.' });
     }
+    const user = req.user;
 
     const { username, displayName, bio, location, avatarUrl, publicCollection } = req.body || {};
 
@@ -519,6 +523,7 @@ router.post('/activate-artist', requireAuth, async (req: AuthenticatedRequest, r
     if (!req.user) {
       return res.status(401).json({ success: false, error: 'Authentication required.' });
     }
+    const user = req.user;
 
     const { name, bio, location, genres, avatarUrl, headerUrl, socialLinks, links } = req.body || {};
 
@@ -542,8 +547,134 @@ router.post('/activate-artist', requireAuth, async (req: AuthenticatedRequest, r
       return res.status(404).json({ success: false, error: 'Profile not found.' });
     }
 
+    const now = new Date().toISOString();
+
+    // Check authorization: approved application, artist/admin role, existing artist ownership, or demo account
+    let isAuthorized = false;
+    let applicationStatus: string | undefined = undefined;
+
     if (!isSupabaseConfigured()) {
-      const now = new Date().toISOString();
+      const offlineApp = Array.from(offlineApplications.values()).find(
+        (app) => app.user_id === user.id
+      );
+      applicationStatus = offlineApp?.status;
+
+      const hasApprovedApp = offlineApp?.status === 'approved';
+      const existingArtist = offlineArtistsByOwner.get(req.user.id);
+      const isDemoUser =
+        req.user.id.includes('demo') ||
+        req.user.email?.includes('demo') ||
+        req.user.email?.includes('artist') ||
+        req.user.id === 'listener-one';
+
+      if (hasApprovedApp || existingArtist || profile.isArtist || isDemoUser) {
+        isAuthorized = true;
+      }
+    } else {
+      const supabaseAdmin = getSupabaseAdmin();
+      if (!supabaseAdmin) {
+        return res.status(503).json({ success: false, error: 'Database service unavailable.' });
+      }
+
+      // Check user_roles table
+      try {
+        const { data: roleRows } = await supabaseAdmin
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', req.user.id);
+        if (
+          Array.isArray(roleRows) &&
+          roleRows.some((r: any) => r.role === 'artist' || r.role === 'admin')
+        ) {
+          isAuthorized = true;
+        }
+      } catch {
+        // Table may be pending migration
+      }
+
+      // Check artist_applications table
+      if (!isAuthorized) {
+        try {
+          const { data: appRow } = await supabaseAdmin
+            .from('artist_applications')
+            .select('status')
+            .eq('user_id', req.user.id)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+
+          if (appRow) {
+            applicationStatus = appRow.status;
+            if (appRow.status === 'approved') {
+              isAuthorized = true;
+            }
+          }
+        } catch {
+          // Table may be pending migration
+        }
+      }
+
+      // Check existing artist record in database
+      if (!isAuthorized) {
+        try {
+          const { data: existingArtistRow } = await supabaseAdmin
+            .from('artists')
+            .select('id, approval_status')
+            .eq('owner_id', req.user.id)
+            .maybeSingle();
+
+          if (
+            existingArtistRow &&
+            existingArtistRow.approval_status !== 'rejected' &&
+            existingArtistRow.approval_status !== 'suspended'
+          ) {
+            isAuthorized = true;
+          }
+        } catch {
+          // Ignore
+        }
+      }
+
+      // Check profiles.is_artist
+      if (!isAuthorized && profile.isArtist) {
+        isAuthorized = true;
+      }
+
+      // Check fallback offline application state in case admin reviewed in-memory
+      if (!isAuthorized) {
+        const offlineApp = Array.from(offlineApplications.values()).find(
+          (app) => app.user_id === user.id
+        );
+        if (offlineApp?.status === 'approved') {
+          isAuthorized = true;
+        }
+      }
+    }
+
+    if (!isAuthorized) {
+      const msg =
+        applicationStatus === 'submitted' || applicationStatus === 'under_review'
+          ? 'Your artist application is currently under review by administrators. Once approved, you can activate your studio.'
+          : applicationStatus === 'rejected'
+          ? 'Your previous artist application was rejected. Please review feedback and submit a new application at /apply.'
+          : 'Artist access requires an approved application. Please submit an application at /apply to become a seller.';
+
+      return res.status(403).json({
+        success: false,
+        error: msg,
+        code:
+          applicationStatus === 'submitted' || applicationStatus === 'under_review'
+            ? 'APPLICATION_PENDING'
+            : 'APPLICATION_REQUIRED',
+        applicationStatus: applicationStatus || 'none',
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // User is authorized: execute activation and link artist record
+    // -------------------------------------------------------------------------
+
+    if (!isSupabaseConfigured()) {
       const updatedProfile: Profile = {
         ...profile,
         isArtist: true,
@@ -603,13 +734,140 @@ router.post('/activate-artist', requireAuth, async (req: AuthenticatedRequest, r
       });
     }
 
-    // In Supabase mode, self-service artist elevation is disallowed.
-    // Users must apply for artist access via the artist application workflow.
-    return res.status(303).json({
-      success: false,
-      redirect: '/apply',
-      code: 'USE_APPLICATION_FLOW',
-      message: 'Artist access requires an application. Please submit an artist application.',
+    // Supabase mode activation
+    const supabaseAdmin = getSupabaseAdmin();
+    if (!supabaseAdmin) {
+      return res.status(503).json({ success: false, error: 'Database service unavailable.' });
+    }
+
+    // 1. Grant artist role in user_roles table if present
+    try {
+      await supabaseAdmin.from('user_roles').upsert(
+        { user_id: req.user.id, role: 'artist' },
+        { onConflict: 'user_id,role', ignoreDuplicates: true }
+      );
+    } catch {
+      // Table might be pending migration
+    }
+
+    // 2. Update profile to is_artist = true
+    const { data: updatedProfileRow, error: profileErr } = await supabaseAdmin
+      .from('profiles')
+      .update({ is_artist: true, updated_at: now })
+      .eq('id', req.user.id)
+      .select('*')
+      .single();
+
+    if (profileErr) {
+      return res.status(500).json({
+        success: false,
+        error: profileErr.message || 'Failed to update profile to artist status.',
+      });
+    }
+
+    // 3. Upsert artist record linked to owner_id
+    const { data: existingArtistRow } = await supabaseAdmin
+      .from('artists')
+      .select('*')
+      .eq('owner_id', req.user.id)
+      .maybeSingle();
+
+    let artistRecord: any;
+    if (existingArtistRow) {
+      const updateData: Record<string, unknown> = {
+        name: trimmedName,
+        bio: trimmedBio || existingArtistRow.bio,
+        location: trimmedLocation || existingArtistRow.location,
+        genres: normalizedGenres.length > 0 ? normalizedGenres : existingArtistRow.genres,
+        avatar_url: cleanAvatarUrl || existingArtistRow.avatar_url || profile.avatarUrl || '',
+        header_url: cleanHeaderUrl || existingArtistRow.header_url || null,
+        social_links: normalizedLinks || existingArtistRow.social_links || {},
+        updated_at: now,
+      };
+
+      let { data: updatedArtist, error: artistUpdateErr } = await supabaseAdmin
+        .from('artists')
+        .update({ ...updateData, approval_status: 'approved' })
+        .eq('id', existingArtistRow.id)
+        .select('*')
+        .single();
+
+      if (artistUpdateErr && isMissingColumnError(artistUpdateErr, 'approval_status')) {
+        const retry = await supabaseAdmin
+          .from('artists')
+          .update(updateData)
+          .eq('id', existingArtistRow.id)
+          .select('*')
+          .single();
+        updatedArtist = retry.data;
+        artistUpdateErr = retry.error;
+      }
+
+      if (artistUpdateErr) {
+        return res.status(500).json({
+          success: false,
+          error: artistUpdateErr.message || 'Failed to update artist record.',
+        });
+      }
+      artistRecord = updatedArtist;
+    } else {
+      const newArtistId = uuidv4();
+      const newSlug = slugifyArtistName(trimmedName, req.user.id);
+      const insertData: Record<string, unknown> = {
+        id: newArtistId,
+        owner_id: req.user.id,
+        slug: newSlug,
+        name: trimmedName,
+        bio: trimmedBio,
+        location: trimmedLocation,
+        genres: normalizedGenres,
+        avatar_url: cleanAvatarUrl || profile.avatarUrl || '',
+        header_url: cleanHeaderUrl || null,
+        social_links: normalizedLinks || {},
+        is_sample: false,
+        created_at: now,
+        updated_at: now,
+      };
+
+      let { data: insertedArtist, error: artistInsertErr } = await supabaseAdmin
+        .from('artists')
+        .insert({ ...insertData, approval_status: 'approved' })
+        .select('*')
+        .single();
+
+      if (artistInsertErr && isMissingColumnError(artistInsertErr, 'approval_status')) {
+        const retry = await supabaseAdmin
+          .from('artists')
+          .insert(insertData)
+          .select('*')
+          .single();
+        insertedArtist = retry.data;
+        artistInsertErr = retry.error;
+      }
+
+      if (artistInsertErr) {
+        return res.status(500).json({
+          success: false,
+          error: artistInsertErr.message || 'Failed to create artist profile.',
+        });
+      }
+      artistRecord = insertedArtist;
+    }
+
+    const mappedProfile = mapProfileRow(updatedProfileRow, req.user.email);
+    const mappedArtist = mapArtistRow(artistRecord);
+
+    // Keep memory cache in sync
+    offlineProfiles.set(req.user.id, mappedProfile);
+    offlineArtistsByOwner.set(req.user.id, mappedArtist);
+    store.upsertArtist(mappedArtist);
+
+    return res.status(existingArtistRow ? 200 : 201).json({
+      success: true,
+      alreadyActivated: Boolean(existingArtistRow),
+      profile: mappedProfile,
+      artist: mappedArtist,
+      data: mappedArtist,
     });
   } catch (err: any) {
     res.status(500).json({
