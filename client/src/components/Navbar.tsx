@@ -1,16 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Bell,
   ChevronDown,
   Compass,
   Disc,
   ExternalLink,
   Heart,
+  ListMusic,
   LogOut,
   Menu,
+  MessageSquare,
   Mic2,
   Receipt,
+  Rss,
   Settings,
+  Shield,
   ShoppingBag,
   ShoppingCart,
   Sparkles,
@@ -134,6 +139,22 @@ export const Navbar: React.FC = () => {
             >
               <Sparkles className="w-3.5 h-3.5 text-[#F28C45]" />
               <span>Mood Discovery</span>
+            </NavLink>
+
+            <NavLink
+              to="/feed"
+              className={({ isActive }) => navLinkClass(isActive)}
+            >
+              <Rss className="w-3.5 h-3.5 text-[#F28C45]" />
+              <span>Feed</span>
+            </NavLink>
+
+            <NavLink
+              to="/playlists"
+              className={({ isActive }) => navLinkClass(isActive)}
+            >
+              <ListMusic className="w-3.5 h-3.5 text-[#A5A5A5]" />
+              <span>Playlists</span>
             </NavLink>
 
             <NavLink
@@ -276,16 +297,58 @@ export const Navbar: React.FC = () => {
                     </Link>
 
                     <Link
-                      to={isArtist ? '/dashboard' : '/profile'}
+                      to="/messages"
                       role="menuitem"
                       onClick={() => setAccountMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2 text-xs text-[#F28C45] hover:bg-[#222222] transition-colors"
+                      className="flex items-center gap-2.5 px-4 py-2 text-xs text-[#D0CBC3] hover:text-[#F5F1EA] hover:bg-[#222222] transition-colors"
                     >
-                      <Mic2 className="w-3.5 h-3.5" />
-                      <span>
-                        {isArtist ? 'Artist Dashboard' : 'Activate Artist Studio'}
-                      </span>
+                      <MessageSquare className="w-3.5 h-3.5 text-[#A5A5A5]" />
+                      <span>Messages</span>
                     </Link>
+
+                    <Link
+                      to="/notifications"
+                      role="menuitem"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2 text-xs text-[#D0CBC3] hover:text-[#F5F1EA] hover:bg-[#222222] transition-colors"
+                    >
+                      <Bell className="w-3.5 h-3.5 text-[#A5A5A5]" />
+                      <span>Notifications</span>
+                    </Link>
+
+                    {(user?.email?.includes('admin') || user?.id?.startsWith('admin')) && (
+                      <Link
+                        to="/admin"
+                        role="menuitem"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-xs text-[#4ADE80] hover:bg-[#222222] transition-colors"
+                      >
+                        <Shield className="w-3.5 h-3.5 text-[#4ADE80]" />
+                        <span>Admin Console</span>
+                      </Link>
+                    )}
+
+                    {isArtist ? (
+                      <Link
+                        to="/dashboard"
+                        role="menuitem"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-xs text-[#F28C45] hover:bg-[#222222] transition-colors"
+                      >
+                        <Mic2 className="w-3.5 h-3.5" />
+                        <span>Artist Studio</span>
+                      </Link>
+                    ) : (
+                      <Link
+                        to="/apply"
+                        role="menuitem"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-xs text-[#F28C45] hover:bg-[#222222] transition-colors"
+                      >
+                        <Mic2 className="w-3.5 h-3.5" />
+                        <span>Apply to Sell</span>
+                      </Link>
+                    )}
                   </div>
 
                   <div className="border-t border-[#242424] pt-1 mt-1">
