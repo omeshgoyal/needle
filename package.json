@@ -16,7 +16,7 @@
     "build:workflow": "npm --prefix workflow run build",
     "build:server": "npm --prefix server run build",
     "build:client": "npm --prefix client run build",
-    "build": "npm --prefix workflow run build && npm --prefix server run build && (npm --prefix client run build 2>/dev/null || true)",
+    "build": "npm --prefix workflow run build && npm --prefix server run build && npm --prefix client run build",
     "start": "npm --prefix server run start",
     "dev:server": "npm --prefix server run dev",
     "dev:client": "npm --prefix client run dev",
@@ -24,6 +24,13 @@
     "cli:workflow": "npm --prefix workflow run cli",
     "verify:deployment": "./workflow/node_modules/.bin/tsx scripts/verify-deployment.ts",
     "verify": "./workflow/node_modules/.bin/tsx scripts/verify-deployment.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "multer": "^2.5.0"
   },
   "keywords": [
     "music",
