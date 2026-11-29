@@ -151,13 +151,13 @@ export const MoodEngineView: React.FC = () => {
       <div className="text-center max-w-2xl mx-auto space-y-3">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F28C45]/15 border border-[#F28C45]/30 text-[#F28C45] text-xs font-mono uppercase tracking-wider">
           <Sparkles className="w-3.5 h-3.5" />
-          <span>The ONE Beat Point</span>
+          <span>Optional Discovery Tool</span>
         </div>
         <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-[#F5F1EA]">
-          Discover by Mood Engine
+          Discover by Mood
         </h1>
         <p className="text-sm sm:text-base text-[#A5A5A5] leading-relaxed">
-          Select an atmospheric state and let Needle’s Render Workflow pipeline match harmonic profiles across our independent catalogue, narrated with ElevenLabs AI voice critique.
+          Select an atmospheric state to explore harmonic profiles across our independent catalogue, with optional curated audio notes.
         </p>
       </div>
 

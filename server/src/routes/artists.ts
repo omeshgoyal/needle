@@ -1,47 +1,74 @@
-import { Router, Request, Response } from 'express';
-import { store } from '../data/store';
+import { Router, Response } from 'express';
+import { AuthenticatedRequest, optionalAuth } from '../middleware/auth';
+import { catalogueService } from '../services/catalogueService';
 
 const router = Router();
 
-// GET /api/artists
-router.get('/', (_req: Request, res: Response) => {
+// GET /api/artists?query=...&genre=...
+router.get('/', optionalAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const artists = store.getArtists();
+    const { query, search, genre } = req.query;
+    const searchQuery =
+      typeof query === 'string' && query.trim().length > 0
+        ? query
+        : typeof search === 'string'
+        ? search
+        : undefined;
+
+    const artists = await catalogueService.listArtists(
+      {
+        query: searchQuery,
+        genre: typeof genre === 'string' ? genre : undefined,
+      },
+      req.user
+    );
+
     res.json({
       success: true,
       count: artists.length,
       artists,
-      data: artists
+      data: artists,
     });
   } catch (err: any) {
     res.status(500).json({
       success: false,
-      error: err.message || 'Failed to retrieve artists'
+      error: err?.message || 'Failed to retrieve artists',
     });
   }
 });
 
 // GET /api/artists/:id
-router.get('/:id', (req: Request, res: Response) => {
+router.get('/:id', optionalAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-    const artist = store.getArtistById(id);
+    const detail = await catalogueService.getArtistDetail(id, req.user);
 
-    if (!artist) {
+    if (!detail) {
       return res.status(404).json({
         success: false,
-        error: `Artist with ID "${id}" was not found.`
+        error: `Artist with ID "${id}" was not found.`,
       });
     }
 
     res.json({
       success: true,
-      data: artist
+      artist: detail.artist,
+      albums: detail.albums,
+      announcements: detail.announcements,
+      followerCount: detail.followerCount,
+      isFollowing: detail.isFollowing,
+      data: {
+        ...detail.artist,
+        albums: detail.albums,
+        announcements: detail.announcements,
+        followerCount: detail.followerCount,
+        isFollowing: detail.isFollowing,
+      },
     });
   } catch (err: any) {
     res.status(500).json({
       success: false,
-      error: err.message || 'Failed to retrieve artist'
+      error: err?.message || 'Failed to retrieve artist',
     });
   }
 });

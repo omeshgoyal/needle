@@ -1,58 +1,87 @@
-import { Router, Request, Response } from 'express';
-import { store } from '../data/store';
+import { Router, Response } from 'express';
+import { AuthenticatedRequest, optionalAuth } from '../middleware/auth';
+import { catalogueService } from '../services/catalogueService';
 
 const router = Router();
 
-// GET /api/albums?query=...&genre=...&mood=...
-router.get('/', (req: Request, res: Response) => {
+function parsePositiveInt(raw: unknown): number | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 0) return undefined;
+  return parsed;
+}
+
+// GET /api/albums?query=...&search=...&genre=...&mood=...&sort=...&section=...&limit=...&offset=...
+router.get('/', optionalAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { query, genre, mood } = req.query;
-    const albums = store.getAlbums({
-      query: typeof query === 'string' ? query : undefined,
-      genre: typeof genre === 'string' ? genre : undefined,
-      mood: typeof mood === 'string' ? mood : undefined
-    });
+    const { query, search, genre, mood, sort, section, limit, offset } = req.query;
+
+    const searchQuery =
+      typeof query === 'string' && query.trim().length > 0
+        ? query
+        : typeof search === 'string'
+        ? search
+        : undefined;
+
+    const result = await catalogueService.listAlbums(
+      {
+        query: searchQuery,
+        genre: typeof genre === 'string' ? genre : undefined,
+        mood: typeof mood === 'string' ? mood : undefined,
+        sort: typeof sort === 'string' ? sort : undefined,
+        section: typeof section === 'string' ? section : undefined,
+        limit: parsePositiveInt(limit),
+        offset: parsePositiveInt(offset),
+      },
+      req.user
+    );
 
     res.json({
       success: true,
-      count: albums.length,
-      albums,
-      data: albums
+      count: result.albums.length,
+      total: result.total,
+      hasMore: result.hasMore,
+      albums: result.albums,
+      data: result.albums,
     });
   } catch (err: any) {
     res.status(500).json({
       success: false,
-      error: err.message || 'Failed to retrieve albums'
+      error: err?.message || 'Failed to retrieve albums',
     });
   }
 });
 
 // GET /api/albums/:id
-router.get('/:id', (req: Request, res: Response) => {
+router.get('/:id', optionalAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-    const album = store.getAlbumById(id);
+    const detail = await catalogueService.getAlbumDetail(id, req.user);
 
-    if (!album) {
+    if (!detail) {
       return res.status(404).json({
         success: false,
-        error: `Album with ID "${id}" was not found.`
+        error: `Album with ID "${id}" was not found.`,
       });
     }
 
-    const artist = store.getArtistById(album.artistId);
-
     res.json({
       success: true,
+      album: detail.album,
       data: {
-        ...album,
-        artist
-      }
+        ...detail.album,
+        artist: detail.artist,
+        otherReleases: detail.otherReleases,
+        relatedAlbums: detail.relatedAlbums,
+        comments: detail.comments,
+        likeCount: detail.likeCount,
+        isLiked: detail.isLiked,
+      },
     });
   } catch (err: any) {
     res.status(500).json({
       success: false,
-      error: err.message || 'Failed to retrieve album'
+      error: err?.message || 'Failed to retrieve album',
     });
   }
 });

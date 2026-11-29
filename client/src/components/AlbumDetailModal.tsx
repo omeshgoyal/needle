@@ -308,25 +308,25 @@ export const AlbumDetailModal: React.FC<AlbumDetailModalProps> = ({ album, onClo
                     </p>
                     {artist.links && (
                       <div className="flex items-center gap-3 pt-1">
-                        {artist.links.bandcamp && (
-                          <a
-                            href={artist.links.bandcamp}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center gap-1 text-[11px] font-mono text-[#F28C45] hover:underline"
-                          >
-                            <span>Artist Bandcamp</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        )}
                         {artist.links.website && (
                           <a
                             href={artist.links.website}
                             target="_blank"
                             rel="noopener noreferrer"
+                            className="flex items-center gap-1 text-[11px] font-mono text-[#F28C45] hover:underline"
+                          >
+                            <span>Official Website</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                        {artist.links.instagram && (
+                          <a
+                            href={artist.links.instagram}
+                            target="_blank"
+                            rel="noopener noreferrer"
                             className="flex items-center gap-1 text-[11px] font-mono text-[#A5A5A5] hover:underline"
                           >
-                            <span>Website</span>
+                            <span>Instagram</span>
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         )}
