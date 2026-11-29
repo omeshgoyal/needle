@@ -15,6 +15,13 @@ import cartRouter from './cart';
 import ordersRouter from './orders';
 import dashboardRouter from './dashboard';
 import uploadsRouter from './uploads';
+import applicationsRouter from './applications';
+import adminRouter from './admin';
+import productsRouter from './products';
+import playlistsRouter from './playlists';
+import notificationsRouter from './notifications';
+import messagesRouter from './messages';
+import engagementRouter from './engagement';
 
 const router = Router();
 
@@ -34,5 +41,12 @@ router.use('/uploads', uploadsRouter);
 router.use('/discover', discoverRouter);
 router.use('/voice', voiceRouter);
 router.use('/workflow', workflowRouter);
+router.use('/applications', applicationsRouter);
+router.use('/admin', adminRouter);
+router.use('/products', productsRouter);
+router.use('/playlists', playlistsRouter);
+router.use('/notifications', notificationsRouter);
+router.use('/messages', messagesRouter);
+router.use('/engagement', engagementRouter);
 
 export default router;
