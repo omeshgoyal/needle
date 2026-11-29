@@ -187,27 +187,68 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('Display name is required.');
     }
 
-    const { data, error } = await client.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth`,
-        data: {
-          username: normalizedUsername,
-          display_name: cleanDisplayName,
+    let signUpError: any = null;
+    try {
+      const { data, error } = await client.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth`,
+          data: {
+            username: normalizedUsername,
+            display_name: cleanDisplayName,
+          },
         },
-      },
-    });
+      });
 
-    if (error) {
-      throw new Error(error.message || 'Unable to create account.');
+      if (error) {
+        signUpError = error;
+      } else if (data.session?.access_token) {
+        setSession(data.session);
+        setUser(data.user ?? data.session.user);
+        await fetchMe(data.session.access_token);
+        return { needsEmailVerification: false };
+      } else if (data.user) {
+        return { needsEmailVerification: true };
+      }
+    } catch (err: any) {
+      signUpError = err;
     }
 
-    if (data.session?.access_token) {
-      setSession(data.session);
-      setUser(data.user ?? data.session.user);
-      await fetchMe(data.session.access_token);
-      return { needsEmailVerification: false };
+    if (signUpError) {
+      const errMsg = String(signUpError?.message || '').toLowerCase();
+      const isRateLimit =
+        errMsg.includes('rate limit') ||
+        errMsg.includes('over_email_send_rate_limit') ||
+        errMsg.includes('security purposes');
+
+      if (isRateLimit) {
+        // Fallback: server-side admin creation confirms email immediately and bypasses SMTP limits
+        const res = await fetch('/api/auth/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: email.trim(),
+            password,
+            username: normalizedUsername,
+            displayName: cleanDisplayName,
+          }),
+        });
+
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json.success) {
+          // Instantly sign in since account was created with email_confirm: true
+          await signIn(email, password);
+          return { needsEmailVerification: false };
+        }
+
+        throw new Error(
+          json.error ||
+            'Email rate limit exceeded on Supabase. In Supabase Dashboard -> Authentication -> Providers -> Email, turn off "Confirm email" to avoid sending verification emails.'
+        );
+      }
+
+      throw new Error(signUpError.message || 'Unable to create account.');
     }
 
     return { needsEmailVerification: true };
@@ -221,6 +262,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     if (error) {
+      const errMsg = error.message.toLowerCase();
+      // If email is not confirmed because rate limit prevented sending or confirming
+      if (errMsg.includes('email not confirmed')) {
+        try {
+          const res = await fetch('/api/auth/signup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email.trim(), password }),
+          });
+          if (res.ok) {
+            const retry = await client.auth.signInWithPassword({
+              email: email.trim(),
+              password,
+            });
+            const retrySession = retry.data?.session;
+            if (retrySession?.access_token) {
+              setSession(retrySession);
+              setUser(retry.data?.user ?? retrySession.user);
+              await fetchMe(retrySession.access_token);
+              return;
+            }
+          }
+        } catch {
+          // Fall through
+        }
+      }
       throw new Error(error.message || 'Invalid email or password.');
     }
 
