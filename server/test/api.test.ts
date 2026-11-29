@@ -202,6 +202,23 @@ async function runTests() {
       );
     });
 
+    await assert('GET /api/discover/fair returns 5 algorithmic sections with emerging artist balancing', async () => {
+      const res = await fetch(`${baseUrl}/api/discover/fair`);
+      const data = await res.json();
+      const s = data?.sections;
+      return (
+        res.status === 200 &&
+        data.success === true &&
+        Boolean(s?.forYou?.albums?.length > 0) &&
+        Boolean(s?.becauseYouListenTo?.albums?.length > 0) &&
+        Boolean(s?.emergingArtists?.albums?.length > 0) &&
+        Boolean(s?.exploreBeyond?.albums?.length > 0) &&
+        Boolean(s?.recentlyAdded?.albums?.length > 0) &&
+        typeof s.forYou.albums[0].explanation === 'string' &&
+        typeof s.emergingArtists.albums[0].isEmerging === 'boolean'
+      );
+    });
+
     await assert('POST /api/voice/narrate returns narration payload', async () => {
       const res = await fetch(`${baseUrl}/api/voice/narrate`, {
         method: 'POST',
@@ -897,6 +914,26 @@ async function runTests() {
         data.data?.status === 'approved' &&
         auditRes.status === 200 &&
         Array.isArray(auditData.data)
+      );
+    });
+
+    await assert('Journey 6.6: Approved applicant activates artist profile (POST /api/profiles/activate-artist)', async () => {
+      const res = await fetch(`${baseUrl}/api/profiles/activate-artist`, {
+        method: 'POST',
+        headers: authHeaders(applicantId, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          name: 'The Echo Collective',
+          bio: 'Approved indie rock quartet',
+          location: 'Austin, TX',
+          genres: ['Indie Rock'],
+        }),
+      });
+      const data = await res.json();
+      return (
+        (res.status === 200 || res.status === 201) &&
+        data.success === true &&
+        data.profile?.isArtist === true &&
+        Boolean(data.artist?.id)
       );
     });
 
