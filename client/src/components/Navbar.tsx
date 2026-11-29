@@ -143,7 +143,7 @@ export const Navbar: React.FC = () => {
 
             <NavLink
               to="/feed"
-              className={({ isActive }) => navLinkClass(isActive)}
+              className={({ isActive }: { isActive: boolean }) => navLinkClass(isActive)}
             >
               <Rss className="w-3.5 h-3.5 text-[#F28C45]" />
               <span>Feed</span>
@@ -151,7 +151,7 @@ export const Navbar: React.FC = () => {
 
             <NavLink
               to="/playlists"
-              className={({ isActive }) => navLinkClass(isActive)}
+              className={({ isActive }: { isActive: boolean }) => navLinkClass(isActive)}
             >
               <ListMusic className="w-3.5 h-3.5 text-[#A5A5A5]" />
               <span>Playlists</span>
@@ -159,7 +159,7 @@ export const Navbar: React.FC = () => {
 
             <NavLink
               to="/wishlist"
-              className={({ isActive }) => navLinkClass(isActive)}
+              className={({ isActive }: { isActive: boolean }) => navLinkClass(isActive)}
             >
               <Heart className="w-3.5 h-3.5 text-rose-400" />
               <span>Wishlist</span>
@@ -172,7 +172,7 @@ export const Navbar: React.FC = () => {
 
             <NavLink
               to="/collection"
-              className={({ isActive }) => navLinkClass(isActive)}
+              className={({ isActive }: { isActive: boolean }) => navLinkClass(isActive)}
             >
               <ShoppingBag className="w-3.5 h-3.5 text-emerald-400" />
               <span>Collection</span>
@@ -185,7 +185,7 @@ export const Navbar: React.FC = () => {
 
             <NavLink
               to="/cart"
-              className={({ isActive }) => navLinkClass(isActive)}
+              className={({ isActive }: { isActive: boolean }) => navLinkClass(isActive)}
             >
               <ShoppingCart className="w-3.5 h-3.5 text-[#F28C45]" />
               <span>Cart</span>
@@ -432,7 +432,7 @@ export const Navbar: React.FC = () => {
 
             <NavLink
               to="/wishlist"
-              className={({ isActive }) =>
+              className={({ isActive }: { isActive: boolean }) =>
                 `flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium ${
                   isActive
                     ? 'bg-[#222222] text-[#F5F1EA] border border-[#383838]'
@@ -453,7 +453,7 @@ export const Navbar: React.FC = () => {
 
             <NavLink
               to="/collection"
-              className={({ isActive }) =>
+              className={({ isActive }: { isActive: boolean }) =>
                 `flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium ${
                   isActive
                     ? 'bg-[#222222] text-[#F5F1EA] border border-[#383838]'
@@ -474,7 +474,7 @@ export const Navbar: React.FC = () => {
 
             <NavLink
               to="/cart"
-              className={({ isActive }) =>
+              className={({ isActive }: { isActive: boolean }) =>
                 `col-span-2 flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium ${
                   isActive
                     ? 'bg-[#222222] text-[#F5F1EA] border border-[#383838]'
