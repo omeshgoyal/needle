@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
 import {
@@ -37,6 +38,7 @@ export const AdminDashboard: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [loading, setLoading] = useState(true);
+  const [isUnauthorized, setIsUnauthorized] = useState(false);
 
   // Stats state
   const [stats, setStats] = useState<{
@@ -89,8 +91,13 @@ export const AdminDashboard: React.FC = () => {
   const fetchOverview = async () => {
     try {
       const res = await fetch('/api/admin/stats', { headers: getHeaders() });
+      if (res.status === 401 || res.status === 403) {
+        setIsUnauthorized(true);
+        return;
+      }
       const json = await res.json();
       if (json.success && json.data) {
+        setIsUnauthorized(false);
         setStats(json.data);
       }
     } catch {
@@ -101,8 +108,13 @@ export const AdminDashboard: React.FC = () => {
   const fetchApplications = async () => {
     try {
       const res = await fetch('/api/applications', { headers: getHeaders() });
+      if (res.status === 401 || res.status === 403) {
+        setIsUnauthorized(true);
+        return;
+      }
       const json = await res.json();
       if (json.success && json.data) {
+        setIsUnauthorized(false);
         setApplications(json.data);
       }
     } catch {
@@ -262,6 +274,28 @@ export const AdminDashboard: React.FC = () => {
     { id: 'genres', label: 'Genres & Curation' },
     { id: 'audit-logs', label: 'Audit Log' },
   ];
+
+  if (isUnauthorized) {
+    return (
+      <div className="max-w-md mx-auto py-24 px-4 text-center space-y-4">
+        <div className="w-12 h-12 rounded-full bg-rose-950/40 text-rose-400 flex items-center justify-center mx-auto border border-rose-800/40">
+          <Shield className="w-6 h-6" />
+        </div>
+        <h2 className="font-serif text-2xl font-bold text-[#F5F1EA]">Admin Authorization Required</h2>
+        <p className="text-xs text-[#A5A5A5] leading-relaxed">
+          Access to Needle Governance & Moderation is restricted to verified administrators. Please sign in with an administrator account.
+        </p>
+        <div className="pt-2">
+          <Link
+            to="/auth"
+            className="inline-block px-5 py-2.5 rounded-full bg-[#F28C45] hover:bg-[#E07B34] text-black font-semibold text-xs transition-colors"
+          >
+            Sign In to Needle
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto py-8 px-4 space-y-8">
