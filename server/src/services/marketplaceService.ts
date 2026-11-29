@@ -1,11 +1,12 @@
 import { randomUUID } from 'crypto';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { store } from '../data/store';
-import { getSupabaseForToken, isSupabaseConfigured } from '../lib/supabase';
+import { getSupabaseAdmin, getSupabaseForToken, isSupabaseConfigured } from '../lib/supabase';
 import {
   Album,
   CartItem,
   CollectionItem,
+  DiscountCode,
   Order,
   OrderItem,
   ReleaseFormat,
@@ -1266,7 +1267,8 @@ export async function checkout(params: {
       .select('*');
 
     if (oiErr) {
-      await supabase.from('orders').delete().eq('id', createdOrder.id);
+      const adminClient = getSupabaseAdmin() || supabase;
+      await adminClient.from('orders').delete().eq('id', createdOrder.id);
       throw new MarketplaceError(500, oiErr.message || 'Failed to record order line items.');
     }
 
@@ -1302,7 +1304,8 @@ export async function checkout(params: {
       if (collErr) {
         if (collErr.code === '23505') {
           if (li.format === 'digital') {
-            await supabase.from('orders').delete().eq('id', createdOrder.id);
+            const adminClient = getSupabaseAdmin() || supabase;
+            await adminClient.from('orders').delete().eq('id', createdOrder.id);
             throw new MarketplaceError(
               409,
               'You already own one or more of these digital releases in your collection.'
@@ -1310,7 +1313,8 @@ export async function checkout(params: {
           }
           continue;
         }
-        await supabase.from('orders').delete().eq('id', createdOrder.id);
+        const adminClient = getSupabaseAdmin() || supabase;
+        await adminClient.from('orders').delete().eq('id', createdOrder.id);
         throw new MarketplaceError(500, collErr.message || 'Failed to add album to collection.');
       }
 
@@ -1430,4 +1434,78 @@ export async function purchaseSingleAlbumToCollection(params: {
   }
 
   throw new MarketplaceError(500, 'Purchase recorded but collection item could not be resolved.');
+}
+
+// In-memory discount codes for offline mode
+const offlineDiscountCodes = new Map<string, DiscountCode>();
+
+export function upsertOfflineDiscountCode(code: DiscountCode): void {
+  offlineDiscountCodes.set(code.code.toUpperCase(), code);
+}
+
+export async function validateDiscountCode(
+  code: string,
+  artistId: string,
+  orderTotal: number,
+  accessToken?: string
+): Promise<{ valid: boolean; discountAmount: number; discountCodeId?: string; error?: string }> {
+  const normalizedCode = code.trim().toUpperCase();
+
+  if (!isSupabaseConfigured()) {
+    const dc = offlineDiscountCodes.get(normalizedCode);
+    if (!dc || !dc.isActive) {
+      return { valid: false, discountAmount: 0, error: 'Discount code is invalid or inactive.' };
+    }
+    if (dc.artistId !== artistId) {
+      return { valid: false, discountAmount: 0, error: 'Discount code is not valid for this artist.' };
+    }
+    if (dc.expiresAt && new Date(dc.expiresAt) < new Date()) {
+      return { valid: false, discountAmount: 0, error: 'Discount code has expired.' };
+    }
+    if (orderTotal < dc.minOrderAmount) {
+      return {
+        valid: false,
+        discountAmount: 0,
+        error: `Order total must be at least $${dc.minOrderAmount.toFixed(2)} to use this code.`,
+      };
+    }
+    if (dc.maxUses !== null && dc.maxUses !== undefined && dc.usesCount >= dc.maxUses) {
+      return { valid: false, discountAmount: 0, error: 'Discount code has reached its usage limit.' };
+    }
+
+    let discountAmount = 0;
+    if (dc.discountType === 'percentage') {
+      discountAmount = Number(((orderTotal * dc.discountValue) / 100).toFixed(2));
+    } else {
+      discountAmount = Math.min(dc.discountValue, orderTotal);
+    }
+
+    return { valid: true, discountAmount, discountCodeId: dc.id };
+  }
+
+  // Supabase mode — call RPC
+  const supabase = accessToken ? getSupabaseForToken(accessToken) : getSupabaseAdmin();
+  if (!supabase) {
+    return { valid: false, discountAmount: 0, error: 'Database client unavailable.' };
+  }
+
+  const { data, error } = await supabase.rpc('validate_discount_code', {
+    p_code: normalizedCode,
+    p_artist_id: artistId,
+    p_order_total: orderTotal,
+  });
+
+  if (error) {
+    return { valid: false, discountAmount: 0, error: error.message || 'Failed to validate discount code.' };
+  }
+
+  if (!data || !data.valid) {
+    return { valid: false, discountAmount: 0, error: data?.error || 'Invalid discount code.' };
+  }
+
+  return {
+    valid: true,
+    discountAmount: Number(data.discount_amount ?? 0),
+    discountCodeId: data.discount_code_id,
+  };
 }
