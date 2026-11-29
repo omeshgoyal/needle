@@ -800,6 +800,343 @@ async function runTests() {
         viewData.collection === undefined
       );
     });
+
+    // =========================================================================
+    // Journey 6: Artist Applications & Admin Review Workflow
+    // =========================================================================
+    const applicantId = 'applicant-user';
+    const adminId = 'admin-super';
+    let applicationId = '';
+
+    await assert('Journey 6.1: Listener submits artist application (POST /api/applications)', async () => {
+      const res = await fetch(`${baseUrl}/api/applications`, {
+        method: 'POST',
+        headers: authHeaders(applicantId, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          artistName: 'The North Echo',
+          artistType: 'band',
+          bio: 'Post-rock trio from Iceland crafting expansive ambient guitars.',
+          location: 'Reykjavik',
+          genres: ['Ambient', 'Post-Rock'],
+          website: 'https://thenorthecho.is',
+          contactEmail: 'contact@thenorthecho.is',
+          reasonForJoining: 'Want to sell direct-to-fan vinyl and digital albums.',
+        }),
+      });
+      const data = await res.json();
+      applicationId = data.data?.id;
+
+      return (
+        res.status === 201 &&
+        data.success === true &&
+        data.data?.status === 'submitted' &&
+        Boolean(applicationId)
+      );
+    });
+
+    await assert('Journey 6.2: Applicant checks status (GET /api/applications/me)', async () => {
+      const res = await fetch(`${baseUrl}/api/applications/me`, {
+        headers: authHeaders(applicantId),
+      });
+      const data = await res.json();
+      return (
+        res.status === 200 &&
+        data.success === true &&
+        data.data?.id === applicationId &&
+        data.data?.status === 'submitted'
+      );
+    });
+
+    await assert('Journey 6.3: Non-admin cannot access admin panel (GET /api/admin/stats -> 403)', async () => {
+      const res = await fetch(`${baseUrl}/api/admin/stats`, {
+        headers: authHeaders(applicantId),
+      });
+      return res.status === 403;
+    });
+
+    await assert('Journey 6.4: Admin views applications and platform stats', async () => {
+      const appsRes = await fetch(`${baseUrl}/api/applications`, {
+        headers: authHeaders(adminId),
+      });
+      const appsData = await appsRes.json();
+
+      const statsRes = await fetch(`${baseUrl}/api/admin/stats`, {
+        headers: authHeaders(adminId),
+      });
+      const statsData = await statsRes.json();
+
+      return (
+        appsRes.status === 200 &&
+        appsData.success === true &&
+        Array.isArray(appsData.data) &&
+        statsRes.status === 200 &&
+        statsData.success === true &&
+        statsData.data?.totalUsers !== undefined
+      );
+    });
+
+    await assert('Journey 6.5: Admin approves application (PUT /api/applications/:id)', async () => {
+      const res = await fetch(`${baseUrl}/api/applications/${applicationId}`, {
+        method: 'PUT',
+        headers: authHeaders(adminId, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'approve',
+          reviewNote: 'Welcome to Needle! Your music aligns well with our curated marketplace.',
+        }),
+      });
+      const data = await res.json();
+
+      const auditRes = await fetch(`${baseUrl}/api/admin/audit-logs`, {
+        headers: authHeaders(adminId),
+      });
+      const auditData = await auditRes.json();
+
+      return (
+        res.status === 200 &&
+        data.success === true &&
+        data.data?.status === 'approved' &&
+        auditRes.status === 200 &&
+        Array.isArray(auditData.data)
+      );
+    });
+
+    // =========================================================================
+    // Journey 7: Product Management (Merchandise, Variants, Inventory)
+    // =========================================================================
+    const approvedArtistId = 'artist-approved-seller';
+    let createdProductId = '';
+    let createdVariantId = '';
+
+    await assert('Journey 7.1: Approved artist creates merchandise product (POST /api/products)', async () => {
+      const res = await fetch(`${baseUrl}/api/products`, {
+        method: 'POST',
+        headers: authHeaders(approvedArtistId, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          title: 'Resonance Tour Heavyweight T-Shirt',
+          productType: 'tshirt',
+          price: 32.0,
+          description: '100% organic cotton vintage wash tour shirt.',
+          genre: 'Ambient',
+          shippingRequired: true,
+          visibility: 'public',
+        }),
+      });
+      const data = await res.json();
+      createdProductId = data.data?.id;
+
+      return (
+        res.status === 201 &&
+        data.success === true &&
+        data.data?.title === 'Resonance Tour Heavyweight T-Shirt' &&
+        Boolean(createdProductId)
+      );
+    });
+
+    await assert('Journey 7.2: Artist adds product variant with inventory (POST /api/products/:id/variants)', async () => {
+      const res = await fetch(`${baseUrl}/api/products/${createdProductId}/variants`, {
+        method: 'POST',
+        headers: authHeaders(approvedArtistId, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          title: 'Size Large / Charcoal',
+          size: 'L',
+          color: 'Charcoal',
+          sku: 'RTH-TS-L',
+          stockQuantity: 45,
+        }),
+      });
+      const data = await res.json();
+      createdVariantId = data.data?.id;
+
+      return (
+        res.status === 201 &&
+        data.success === true &&
+        data.data?.sku === 'RTH-TS-L' &&
+        data.data?.inventory?.quantityAvailable === 45
+      );
+    });
+
+    await assert('Journey 7.3: Public listener views product with variants (GET /api/products/:id)', async () => {
+      const res = await fetch(`${baseUrl}/api/products/${createdProductId}`);
+      const data = await res.json();
+
+      return (
+        res.status === 200 &&
+        data.success === true &&
+        data.data?.id === createdProductId &&
+        Array.isArray(data.data?.variants) &&
+        data.data.variants.length >= 1
+      );
+    });
+
+    // =========================================================================
+    // Journey 8: Community, Social & Engagement Features
+    // =========================================================================
+    let playlistId = '';
+    let privateStreamToken = '';
+    let downloadCodeStr = '';
+
+    await assert('Journey 8.1: Listener creates playlist and adds track', async () => {
+      const createRes = await fetch(`${baseUrl}/api/playlists`, {
+        method: 'POST',
+        headers: authHeaders(listenerId, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          title: 'Late Night Focus',
+          description: 'Deep ambient and instrumental tracks for midnight sessions.',
+          isPublic: true,
+        }),
+      });
+      const createData = await createRes.json();
+      playlistId = createData.data?.id;
+
+      const addTrackRes = await fetch(`${baseUrl}/api/playlists/${playlistId}/tracks`, {
+        method: 'POST',
+        headers: authHeaders(listenerId, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          trackId: 'track-resonance-01',
+          albumId: 'album-resonance-in-grey',
+        }),
+      });
+      const addTrackData = await addTrackRes.json();
+
+      const getRes = await fetch(`${baseUrl}/api/playlists/${playlistId}`);
+      const getData = await getRes.json();
+
+      return (
+        createRes.status === 201 &&
+        addTrackRes.status === 201 &&
+        getRes.status === 200 &&
+        getData.data?.tracks?.length === 1
+      );
+    });
+
+    await assert('Journey 8.2: Album reviews (POST /api/social/albums/:id/reviews & GET)', async () => {
+      const postRes = await fetch(`${baseUrl}/api/social/albums/album-resonance-in-grey/reviews`, {
+        method: 'POST',
+        headers: authHeaders(listenerId, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          rating: 5,
+          title: 'A masterpiece of subtle textures',
+          body: 'The tape saturation and ocean field recordings create an unreal listening space.',
+        }),
+      });
+      const postData = await postRes.json();
+
+      const getRes = await fetch(`${baseUrl}/api/social/albums/album-resonance-in-grey/reviews`);
+      const getData = await getRes.json();
+
+      return (
+        postRes.status === 201 &&
+        postData.success === true &&
+        postData.data?.rating === 5 &&
+        getRes.status === 200 &&
+        Array.isArray(getData.data) &&
+        getData.data.length >= 1
+      );
+    });
+
+    await assert('Journey 8.3: Artist download codes generation and listener redemption', async () => {
+      const codeRes = await fetch(`${baseUrl}/api/engagement/download-codes`, {
+        method: 'POST',
+        headers: authHeaders(approvedArtistId, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          albumId: 'album-resonance-in-grey',
+          batchName: 'Press Review Batch',
+          code: 'PRESS-DEMO-2026',
+        }),
+      });
+      const codeData = await codeRes.json();
+      downloadCodeStr = codeData.data?.code;
+
+      const redeemRes = await fetch(`${baseUrl}/api/engagement/download-codes/redeem`, {
+        method: 'POST',
+        headers: authHeaders('press-reviewer-01', { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ code: downloadCodeStr }),
+      });
+      const redeemData = await redeemRes.json();
+
+      return (
+        codeRes.status === 201 &&
+        redeemRes.status === 200 &&
+        redeemData.success === true
+      );
+    });
+
+    await assert('Journey 8.4: Private stream links create & resolve', async () => {
+      const streamRes = await fetch(`${baseUrl}/api/engagement/private-streams`, {
+        method: 'POST',
+        headers: authHeaders(approvedArtistId, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          albumId: 'album-resonance-in-grey',
+          label: 'Exclusive Radio Premier',
+          maxPlays: 10,
+        }),
+      });
+      const streamData = await streamRes.json();
+      privateStreamToken = streamData.data?.token;
+
+      const resolveRes = await fetch(`${baseUrl}/api/engagement/private-streams/${privateStreamToken}`);
+      const resolveData = await resolveRes.json();
+
+      return (
+        streamRes.status === 201 &&
+        Boolean(privateStreamToken) &&
+        resolveRes.status === 200 &&
+        resolveData.success === true
+      );
+    });
+
+    await assert('Journey 8.5: Listening party creation and join', async () => {
+      const partyRes = await fetch(`${baseUrl}/api/engagement/parties`, {
+        method: 'POST',
+        headers: authHeaders(approvedArtistId, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          albumId: 'album-resonance-in-grey',
+          title: 'Album Release Listening Session',
+          description: 'Join the artist live for playback and discussion.',
+          scheduledStartAt: new Date(Date.now() + 3600000).toISOString(),
+        }),
+      });
+      const partyData = await partyRes.json();
+      const partyId = partyData.data?.id;
+
+      const joinRes = await fetch(`${baseUrl}/api/engagement/parties/${partyId}/join`, {
+        method: 'POST',
+        headers: authHeaders(listenerId),
+      });
+
+      return (
+        partyRes.status === 201 &&
+        joinRes.status === 200
+      );
+    });
+
+    await assert('Journey 8.6: Simulated artist subscriptions tier creation and subscribe', async () => {
+      const tierRes = await fetch(`${baseUrl}/api/engagement/tiers`, {
+        method: 'POST',
+        headers: authHeaders(approvedArtistId, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          name: 'Inner Circle Club',
+          priceMonthly: 8.0,
+          description: 'Direct artist access, monthly unreleased demos, cassette club discount.',
+          perks: ['Exclusive monthly stems', 'Direct Q&A access', '15% merch discount'],
+        }),
+      });
+      const tierData = await tierRes.json();
+      const tierId = tierData.data?.id;
+
+      const subRes = await fetch(`${baseUrl}/api/engagement/subscriptions`, {
+        method: 'POST',
+        headers: authHeaders(listenerId, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ tierId }),
+      });
+      const subData = await subRes.json();
+
+      return (
+        tierRes.status === 201 &&
+        subRes.status === 201 &&
+        subData.isSimulated === true
+      );
+    });
   } finally {
     await new Promise<void>((resolve) => {
       server.close(() => resolve());
