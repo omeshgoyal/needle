@@ -37,13 +37,13 @@ Needle is architected for maximum deployment reliability and minimal infrastruct
 
 | Component | Metric | Measured Local | Render Free Tier Allocation | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **needle-web (API + UI)** | Build RAM | ~280 MB | 512 MB | ✅ Fits comfortably |
-| | Runtime RAM | ~75 MB RSS | 512 MB | ✅ Under 15% utilization |
-| | Runtime CPU | < 5% idle, ~20% burst | 0.1 CPU core | ✅ Compatible |
-| | Outbound Bandwidth | ~100 MB / mo (demo) | 100 GB / month free | ✅ 0.1% of quota |
-| **needle-workflow-worker**| Build RAM | ~120 MB | 512 MB | ✅ Fits comfortably |
-| | Runtime RAM | ~48 MB RSS | 512 MB | ✅ Under 10% utilization |
-| | Task Duration | 1 - 15 ms per run | Prorated per second | ✅ Instantaneous |
+| **needle-web (API + UI)** | Build RAM | ~280 MB | 512 MB | [PASS] Fits comfortably |
+| | Runtime RAM | ~75 MB RSS | 512 MB | [PASS] Under 15% utilization |
+| | Runtime CPU | < 5% idle, ~20% burst | 0.1 CPU core | [PASS] Compatible |
+| | Outbound Bandwidth | ~100 MB / mo (demo) | 100 GB / month free | [PASS] 0.1% of quota |
+| **needle-workflow-worker**| Build RAM | ~120 MB | 512 MB | [PASS] Fits comfortably |
+| | Runtime RAM | ~48 MB RSS | 512 MB | [PASS] Under 10% utilization |
+| | Task Duration | 1 - 15 ms per run | Prorated per second | [PASS] Instantaneous |
 
 ---
 
