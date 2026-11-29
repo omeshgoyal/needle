@@ -9,10 +9,10 @@ async function test(name: string, fn: () => Promise<void>) {
   try {
     process.stdout.write(`  Testing: ${name}... `);
     await fn();
-    console.log('✅ PASS');
+    console.log('[PASS]');
     passed++;
   } catch (err: any) {
-    console.log('❌ FAIL');
+    console.log('[FAIL]');
     console.error(`    ${err?.message || err}`);
     if (err?.stack) {
       console.error(err.stack.split('\n').slice(1, 4).join('\n'));
